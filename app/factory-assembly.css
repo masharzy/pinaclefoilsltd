@@ -1,0 +1,46 @@
+
+/* Scroll-assembled illustration: original artwork + cohesive SVG final state */
+.pfl-assembly-scroll{position:relative;height:230vh;background:linear-gradient(145deg,#eaf1eb,#f7faf6 58%,#e9f0e8);isolation:isolate}
+.pfl-assembly-sticky{position:sticky;top:0;min-height:100svh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:clamp(24px,4vw,55px) max(24px,calc((100vw - 1320px)/2));}
+.pfl-assembly-head{width:100%;display:flex;justify-content:space-between;align-items:end;gap:34px;z-index:1}
+.pfl-assembly-index{font-size:11px;font-weight:800;letter-spacing:.18em;color:#3b8560}
+.pfl-assembly-head h2{color:#1a3c2e;font-size:clamp(32px,4vw,62px);letter-spacing:-.06em;line-height:1.11;font-weight:700;margin:14px 0 13px}
+.pfl-assembly-head p{font-size:clamp(12px,1.12vw,15px);line-height:1.7;color:#5c7765;max-width:620px;margin:0}
+.pfl-assembly-step{text-align:right;flex-shrink:0;padding-bottom:7px}
+.pfl-assembly-step span{display:block;font-size:12px;letter-spacing:.14em;color:#619275}
+.pfl-assembly-step strong{display:block;font-size:12px;letter-spacing:.12em;margin-top:8px;color:#1c593f}
+.pfl-assembly-stage{position:relative;width:min(1090px,100%);height:min(62svh,630px);min-height:340px;margin:0 auto;display:flex;align-items:center;justify-content:center;will-change:transform}
+.pfl-assembly-parts{position:absolute;inset:0;z-index:1;pointer-events:none}
+.pfl-assembly-part{position:absolute;inset:0;background-image:url('/images/factory-assembly-concept.webp');background-position:center;background-repeat:no-repeat;background-size:contain;transform-origin:50% 52%;will-change:transform,opacity;filter:drop-shadow(0 10px 20px rgba(14,60,42,.05))}
+.pfl-part-roof{clip-path:polygon(0 0,100% 0,100% 34%,0 34%)}
+.pfl-part-left{clip-path:polygon(0 22%,42% 22%,42% 78%,0 78%)}
+.pfl-part-center{clip-path:polygon(34% 24%,73% 24%,73% 83%,34% 83%)}
+.pfl-part-right{clip-path:polygon(65% 20%,100% 20%,100% 81%,65% 81%)}
+.pfl-part-bottom{clip-path:polygon(0 73%,100% 73%,100% 100%,0 100%)}
+.pfl-assembly-complete{position:absolute;inset:0;width:100%;height:100%;z-index:2;transition:none;transform-origin:50% 50%;filter:drop-shadow(0 12px 25px rgba(23,71,51,.12))}
+.pfl-assembly-progress{position:absolute;left:8%;right:8%;bottom:4px;height:2px;background:#b9d3c1;z-index:4;overflow:hidden}
+.pfl-assembly-progress span{display:block;height:100%;background:#2b8050;transition:width .1s}
+.pfl-assembly-caption{font-size:10px;letter-spacing:.11em;text-align:center;color:#698773;text-transform:uppercase;font-weight:650;z-index:1}
+.pn4-visual{background:radial-gradient(ellipse at 60% 57%,#cde3d8 0%,#eff5ed 49%,#f7faf6 80%)!important;overflow:hidden}
+.pn4-visual img{object-fit:contain!important;padding:clamp(12px,2.3vw,35px);filter:drop-shadow(0 25px 18px rgba(25,68,47,.14));transition:transform .45s ease}
+.pn4-visual:hover img{transform:scale(1.045) translateY(-4px)}
+.pn4-card-image img{object-fit:contain!important;padding:clamp(12px,2.2vw,25px);filter:drop-shadow(0 15px 15px rgba(18,62,42,.1))}
+@media(max-width:800px){
+ .pfl-assembly-scroll{height:195vh}
+ .pfl-assembly-sticky{padding:20px 18px}
+ .pfl-assembly-head{align-items:start;gap:15px}
+ .pfl-assembly-head h2{font-size:clamp(28px,5.5vw,42px)}
+ .pfl-assembly-step{padding-top:8px}
+ .pfl-assembly-stage{height:51svh;min-height:280px}
+}
+@media(max-width:580px){
+ .pfl-assembly-scroll{height:165vh}
+ .pfl-assembly-sticky{justify-content:center;gap:14px;padding:36px 16px}
+ .pfl-assembly-head{display:block}
+ .pfl-assembly-head h2{font-size:clamp(28px,8vw,40px)}
+ .pfl-assembly-head p{font-size:12px}
+ .pfl-assembly-step{display:none}
+ .pfl-assembly-stage{height:43svh;min-height:260px;width:110%;margin-left:-5%}
+ .pfl-assembly-caption{font-size:8px;line-height:1.5}
+}
+@media(prefers-reduced-motion:reduce){.pfl-assembly-part{display:none}.pfl-assembly-complete{opacity:1!important;transform:none!important}.pfl-assembly-scroll{height:auto;min-height:95svh}.pfl-assembly-sticky{position:relative}.pfl-assembly-progress{display:none}}
