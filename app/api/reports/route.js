@@ -20,6 +20,16 @@ export async function GET(req){
    }));
    return json({type,year,month,items});
   }
+  if(type==='outstanding-detail'){
+   const companyId=params.get('companyId');if(!companyId)throw new HttpError(400,'Select a company');
+   const company=companies.find(c=>c.id===companyId);if(!company)throw new HttpError(404,'Company not found');
+   const first=`${prefix}-01`,last=`${prefix}-31`;
+   const ledger=ledgerForCompany(company,bills,payments,last);
+   const before=ledger.lines.filter(l=>l.date<first);
+   const openingPaisa=before.length?before.at(-1).balancePaisa:ledger.openingPaisa;
+   const rows=ledger.lines.filter(l=>l.date.startsWith(prefix));
+   return json({type,year,month,companyId,company:company.name,openingPaisa,closingPaisa:rows.length?rows.at(-1).balancePaisa:openingPaisa,items:rows});
+  }
   if(type==='outstanding'){
    const end=`${prefix}-31`,prev=`${prefix}-01`;
    const items=companies.map(c=>{

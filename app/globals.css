@@ -51,3 +51,14 @@
 /* One continuous handwritten/received-stamp area, like the supplied form. */
 .challan-table tbody tr.challan-product-row:last-of-type td{border-bottom:0}
 .challan-table tbody tr.challan-product-row:has(+ .challan-stamp-space) td{border-bottom:0}
+
+/* Registered identity — use the company mark as supplied, not an invented symbol. */
+.brand{font-size:18px;letter-spacing:-.045em;gap:13px;white-space:nowrap}
+.brand small{font-size:8px;letter-spacing:.16em}
+.brand-mark{height:42px;width:48px;transform:none;border:0;background:white;flex:0 0 48px;padding:3px;overflow:hidden}
+.brand-mark:before,.brand-mark>span{display:none!important}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
+@media(max-width:650px){.brand{font-size:13px;gap:9px}.brand small{font-size:6.5px;letter-spacing:.08em}.brand-mark{height:36px;width:38px;flex-basis:38px}}
+.outstanding-detail{margin-top:26px;padding-top:23px;border-top:1px solid #dde6df}
+.outstanding-detail h3{font-size:20px;letter-spacing:-.03em;margin:10px 0 13px}
+.outstanding-detail .report-summary{margin:16px 0}

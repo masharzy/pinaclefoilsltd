@@ -13,7 +13,7 @@ A **security-first starter application** for a foil packaging business, derived 
 - Delivery challans: separate, sequential numbering, dated quantities, print.
 - Company and product directory, encrypted company address and phone.
 - Company-level payments: Cheque, AIT, Reject and Cylinder adjustments.
-- Excel-shaped reports: 14-column monthly Bill Entry, monthly Outstanding by company, yearly Company Ledger; CSV export.
+- Excel-shaped reports: 14-column monthly Bill Entry, monthly Outstanding by company (click to open its monthly account sheet), yearly Company Ledger; CSV export.
 - AES-256-GCM-encrypted private Google Drive files: up to 4 MB each for the current upload route; authenticated download via server.
 - Daily **encrypted** Firestore snapshot at 01:00 Bangladesh via Vercel Cron; Drive upload; owner preview and **merge restore**. Restoration excludes existing staff permissions and audit logs to avoid security rollback. Attachments are already on Drive and the database backup stores their metadata, not an independent second copy of attachment bytes.
 - AES-256-GCM archive encryption with a server-held 32-byte key; no homegrown cryptographic algorithm.
