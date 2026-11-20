@@ -1,0 +1,124 @@
+import {createHash} from 'node:crypto';
+import {limitMutation} from '@/lib/rate-limit';
+import { db } from '@/lib/firebase-admin';
+import { authorize,handle,json,body,sameOrigin,HttpError } from '@/lib/security';
+import {calculateBill,parseTaka} from '@/lib/accounting.mjs';
+import {validChallanItems} from '@/lib/challan-format.mjs';
+import {encryptField,decryptField} from '@/lib/crypto';
+import {txt,safeDate,now} from '@/lib/helpers';
+import {COMPANY} from '@/lib/company';
+export const runtime='nodejs';
+const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
+const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
+const iso=()=>new Date().toISOString().slice(0,10);
+const sanitize=(type,x)=>{
+ if(type==='companies'){
+  must(txt(x.name,120),'Company name required');
+  return {name:txt(x.name,120),shortName:txt(x.shortName,30),openingPaisa:parseTaka(x.openingTaka||0),openingDate:safeDate(x.openingDate)?x.openingDate:'2026-01-01',addressEncrypted:encryptField(x.address||''),phoneEncrypted:encryptField(x.phone||'')};
+ }
+ if(type==='products'){must(txt(x.name,200),'Product name required');return {name:txt(x.name,200),specification:txt(x.specification,400),unit:txt(x.unit,20)||'kg',active:x.active!==false}}
+ if(type==='challans'){
+  must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Challan date required');
+  const items=(x.items||[]).map(i=>({
+   product:txt(i.product,200),quantityKg:Number(i.quantityKg),
+   packingDetails:txt(i.packingDetails,120),batchNo:txt(i.batchNo,120),
+   grossWeightKg:i.grossWeightKg==='' || i.grossWeightKg==null?null:Number(i.grossWeightKg),
+   wastageKg:0
+  }));
+  must(validChallanItems(items), 'Invalid challan items');
+  return {companyId:txt(x.companyId,128),date:x.date,orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',vatChallanNo:txt(x.vatChallanNo,80),items,status:'issued',notes:txt(x.notes,500)};
+ }
+ if(type==='bills'){
+  must(txt(x.companyId,128),'Company required');must(safeDate(x.postingDate),'Posting date required');
+  const calc=calculateBill(x.items||[],Number(x.vatPercent??15));
+  return {...calc,companyId:txt(x.companyId,128),billDate:safeDate(x.billDate)?x.billDate:'',postingDate:x.postingDate,challanId:txt(x.challanId,128),challanNo:txt(x.challanNo,80),challanDate:safeDate(x.challanDate)?x.challanDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',grnNo:txt(x.grnNo,80),vatPercent:Number(x.vatPercent??15),notes:txt(x.notes,400),status:'draft'};
+ }
+ if(type==='payments'){
+  must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Date required');
+  const fields=['cheque','ait','reject','cylinder'];const values={};
+  for(const f of fields)values[f+'Paisa']=parseTaka(x[f]||0);
+  must(Object.values(values).some(n=>n>0),'At least one amount required');
+  return {...values,companyId:txt(x.companyId,128),date:x.date,reference:txt(x.reference,120),note:txt(x.note,500)};
+ }
+ if(type==='settings')return {companyName:txt(x.companyName,120),companyNameBn:txt(x.companyNameBn,120),tagline:txt(x.tagline,120),industry:txt(x.industry,120),officeAddress:txt(x.officeAddress,500),phone:txt(x.phone,100),email:txt(x.email,120),registrationNo:txt(x.registrationNo,80),licenseNo:txt(x.licenseNo,80),factoryClass:txt(x.factoryClass,80),vatPercent:Number(x.vatPercent??15)};
+ throw new HttpError(404,'Unsupported record type');
+};
+function expose(type,id,d){
+ if(type==='companies')return {id,...d,address:decryptField(d.addressEncrypted),phone:decryptField(d.phoneEncrypted),addressEncrypted:undefined,phoneEncrypted:undefined};
+ return {id,...d};
+}
+async function companyExists(id){const d=await db().collection('companies').doc(id).get();if(!d.exists)throw new HttpError(400,'Unknown company')}
+export async function GET(req,{params}){
+ try{const type=(await params).type;must(spec[type],'Invalid entity');await authorize(req,spec[type][0]);
+  if(type==='settings'){const doc=await db().collection('settings').doc('main').get();return json({items:[{id:'main',...COMPANY,...(doc.data()||{})}]})}
+  const snap=await db().collection(type).limit(1200).get();
+  const items=snap.docs.map(d=>expose(type,d.id,d.data()));
+  items.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  return json({items,truncated:snap.size===1200});
+ }catch(e){return handle(e)}
+}
+export async function POST(req,{params}){
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-create-'+type);const data=sanitize(type,await body(req));
+  if(data.companyId)await companyExists(data.companyId);
+  if(type==='settings'){await db().collection(type).doc('main').set({...data,updatedAt:now(),updatedBy:user.uid},{merge:true});return json({ok:true})}
+  const col=db().collection(type);let output;
+  if(type==='bills'||type==='challans'){
+   output=await db().runTransaction(async(tx)=>{
+    const counter=db().collection('_counters').doc(type);const cs=await tx.get(counter);
+    if(!cs.exists)throw new HttpError(409,'Next serial not configured. Set it in Settings after checking the paper registers.');
+    const current=Number(cs.data()?.next);
+    if(!Number.isSafeInteger(current)||current<1)throw new HttpError(400,'Invalid next number');
+    const id=col.doc();const serial=String(current);
+    tx.set(counter,{next:current+1});tx.create(id,{...data,[type==='bills'?'billNo':'challanNo']:serial,createdAt:now(),createdBy:user.uid});
+    return {id:id.id,serial};
+   });
+  }else if(type==='payments'){
+    const key=req.headers.get('x-idempotency-key');
+    if(!key || !/^[a-zA-Z0-9_-]{16,80}$/.test(key))throw new HttpError(400,'Idempotency key required');
+    const id=createHash('sha256').update(user.uid+':'+key).digest('hex');
+    const ref=col.doc(id);
+    const fingerprint=createHash('sha256').update(JSON.stringify(data)).digest('hex');
+    const record={...data,createdAt:now(),createdBy:user.uid,fingerprint};
+    try{await ref.create(record)}catch(e){
+      if(e.code===6||e.code==='already-exists'){
+        const old=await ref.get();if(old.data()?.fingerprint!==fingerprint)throw new HttpError(409,'Key reused for different payment');
+        return json({id,duplicate:true});
+      }
+      throw e;
+    }
+    output={id};
+  }else{const r=await col.add({...data,createdAt:now(),createdBy:user.uid});output={id:r.id}}
+  await db().collection('audit').add({action:'create',type,recordId:output.id,at:now(),by:user.uid});
+  return json(output,201);
+ }catch(e){return handle(e)}
+}
+export async function PATCH(req,{params}){
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-update-'+type);const input=await body(req);must(input.id,'Record ID required');
+  const ref=db().collection(type).doc(String(input.id));const old=await ref.get();if(!old.exists)throw new HttpError(404,'Record not found');
+  if(type==='payments')throw new HttpError(403,'Payments are append-only; use an adjustment entry');
+  if(type==='bills'&&input.action==='post'){
+   await authorize(req,'bills.post');
+   if(old.data().status!=='draft')throw new HttpError(409,'Only drafts can be posted');
+   await ref.update({status:'posted',postedAt:now(),postedBy:user.uid});
+  }else if(type==='bills'&&input.action==='cancel'){
+   await authorize(req,'bills.post');
+   if(old.data().status==='cancelled')throw new HttpError(409,'Already cancelled');
+   await ref.update({status:'cancelled',cancelledAt:now(),cancelledBy:user.uid});
+  }else{
+   if(type==='bills'&&old.data().status!=='draft')throw new HttpError(409,'Posted bills cannot be silently edited');
+   if(type==='challans')throw new HttpError(409,'Issued challans are immutable');
+   const updated=sanitize(type,input);
+   if(type==='bills')updated.status='draft';
+   await ref.update({...updated,updatedAt:now(),updatedBy:user.uid});
+  }
+  await db().collection('audit').add({action:input.action||'update',type,recordId:input.id,at:now(),by:user.uid});
+  return json({ok:true});
+ }catch(e){return handle(e)}
+}
+export async function DELETE(req,{params}){
+ try{sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+  // Soft deactivation: financial history remains intact.
+  await db().collection(type).doc(id).update({active:false,updatedAt:now()});
+  await db().collection('audit').add({action:'deactivate',type,id,by:user.uid,at:now()});return json({ok:true});
+ }catch(e){return handle(e)}
+}

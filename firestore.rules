@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ALL business data is accessed only via authenticated Next.js server routes.
+    // Firebase Admin SDK bypasses rules: every API route MUST enforce RBAC.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
