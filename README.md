@@ -78,3 +78,12 @@ Optional: in a BRAND-NEW test Firebase project only, load your server environmen
 - Settings values override printed letterhead; public pages use verified static source fields from `lib/company.js`.
 
 **Deployment note:** this repository contains source code only. It is not connected to a live Firebase/GDrive instance, cron has not yet run, and security tests are not a certification. Database key custody, Google OAuth, Firebase service credentials, owner bootstrap, Firestore rules deployment, Vercel environment and live testing must be done by an authorized administrator before operational use.
+
+## Google-only staff authentication (Nov 2026 update)
+
+- Enable **Google** in Firebase Console → Authentication → Sign-in method; disable Email/Password provider. Add the production and any custom domains to Authorized Domains.
+- Staff creation is **invitation only**. An authorized administrator enters a Google email, role and menu permissions; `staff_invites/{sha256(lowercaseEmail)}` is written by the backend.
+- The first **verified Google** sign-in redeems a matching invitation atomically into a `staff/{uid}` record. Non-invited Google users receive 403 and have no business API access.
+- One-time owner setup: run `npm run bootstrap:admin` (or `node scripts/bootstrap-admin.mjs`) from a trusted terminal with `BOOTSTRAP_ADMIN_EMAIL` and private Firebase service account environment variables. Do not set/bootstrap a password. The account is activated only when the invited owner signs in with Google.
+- Firestore client rules remain deny-all. All invites and staff are handled only by the server-side Firebase Admin SDK.
+- Public site now has an English/Bangla switcher (Anek Bangla font), animated interactive product visualization and illustrative foil artwork. The artwork is NOT a photo of Pinnacle Foils' factory.

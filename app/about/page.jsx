@@ -1,4 +1,3 @@
-import {PublicLayout,SectionHeader} from '../components';
-import {COMPANY} from '@/lib/company';
-export const metadata={title:'Company'};
-export default function About(){return <PublicLayout><main><section className="subhero"><div className="site-container"><span className="eyebrow light-label">ABOUT PINNACLE FOILS</span><h1>Built for the<br/><em>details that matter.</em></h1><p>{COMPANY.companyNameBn} · Printing & Packaging · Dhaka, Bangladesh</p></div></section><section className="site-container editorial-grid"><SectionHeader eyebrow="COMPANY PROFILE" title="Aluminium foil printing and packaging."/><div><p>{COMPANY.companyName} operates in the printing and packaging sector, serving industrial packaging requirements.</p><p>Address: {COMPANY.officeAddress}</p><h3>Registered factory information</h3><p>Industry: {COMPANY.industry}<br/>Category: {COMPANY.factoryClass}<br/>Registration reference: {COMPANY.registrationNo}<br/>License reference: {COMPANY.licenseNo}<br/>Status in supplied listing: {COMPANY.registrationStatus}<br/>License validity shown: 22 April 2027<br/>Employees recorded in supplied listing: {COMPANY.reportedEmployees}</p><p className="small-note">Registration information reflects the screenshot provided by the business. Reconfirm against current records before publishing regulatory statements.</p></div></section></main></PublicLayout>}
+import PinnacleSite from '../pinnacle-site';
+export const metadata={title:'About | Pinnacle Foils Limited'};
+export default function Page(){return <PinnacleSite page="about"/>}

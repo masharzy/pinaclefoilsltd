@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {cleanEmail,inviteKey,isVerifiedGoogleIdentity} from '../lib/staff-invites.js';
+test('google invite hash treats normalized addresses equally',()=>{assert.equal(inviteKey('  Staff@Example.com '),inviteKey('staff@example.com'));assert.equal(cleanEmail(' A@B.COM '),'a@b.com')});
+test('verified Google provider required for private API',()=>{assert.equal(isVerifiedGoogleIdentity({email:'x@gmail.com',email_verified:true,firebase:{sign_in_provider:'google.com'}}),true);assert.equal(isVerifiedGoogleIdentity({email:'x@gmail.com',email_verified:true,firebase:{sign_in_provider:'password'}}),false);assert.equal(isVerifiedGoogleIdentity({email:'x@gmail.com',email_verified:false,firebase:{sign_in_provider:'google.com'}}),false)});
