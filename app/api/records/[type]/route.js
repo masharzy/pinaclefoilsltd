@@ -10,7 +10,7 @@ import {COMPANY} from '@/lib/company';
 export const runtime='nodejs';
 const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
 const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
-const iso=()=>new Date().toISOString().slice(0,10);
+const todayInDhaka=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const sanitize=(type,x)=>{
  if(type==='companies'){
   must(txt(x.name,120),'Company name required');
@@ -29,9 +29,12 @@ const sanitize=(type,x)=>{
   return {companyId:txt(x.companyId,128),date:x.date,orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',vatChallanNo:txt(x.vatChallanNo,80),items,status:'issued',notes:txt(x.notes,500)};
  }
  if(type==='bills'){
-  must(txt(x.companyId,128),'Company required');must(safeDate(x.postingDate),'Posting date required');
-  const calc=calculateBill(x.items||[],Number(x.vatPercent??15));
-  return {...calc,companyId:txt(x.companyId,128),billDate:safeDate(x.billDate)?x.billDate:'',postingDate:x.postingDate,challanId:txt(x.challanId,128),challanNo:txt(x.challanNo,80),challanDate:safeDate(x.challanDate)?x.challanDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',grnNo:txt(x.grnNo,80),grnDate:safeDate(x.grnDate)?x.grnDate:'',vendorCode:txt(x.vendorCode,120),amountWords:txt(x.amountWords,400),vatPercent:Number(x.vatPercent??15),notes:txt(x.notes,400),status:'draft'};
+  must(txt(x.companyId,128),'Company required');
+  const billDate=safeDate(x.billDate)?x.billDate:'';
+  let calc;
+  try{calc=calculateBill(x.items||[],Number(x.vatPercent??15))}
+  catch(error){throw new HttpError(400,error.message)}
+  return {...calc,companyId:txt(x.companyId,128),billDate,postingDate:safeDate(x.postingDate)?x.postingDate:(billDate||todayInDhaka()),challanId:txt(x.challanId,128),challanNo:txt(x.challanNo,80),challanDate:safeDate(x.challanDate)?x.challanDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',grnNo:txt(x.grnNo,80),grnDate:safeDate(x.grnDate)?x.grnDate:'',vendorCode:txt(x.vendorCode,120),amountWords:txt(x.amountWords,400),vatPercent:Number(x.vatPercent??15),notes:txt(x.notes,400),status:'draft'};
  }
  if(type==='payments'){
   must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Date required');
@@ -61,17 +64,19 @@ export async function POST(req,{params}){
  try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-create-'+type);const data=sanitize(type,await body(req));
   if(data.companyId)await companyExists(data.companyId);
   if(type==='settings'){await db().collection(type).doc('main').set({...data,updatedAt:now(),updatedBy:user.uid},{merge:true});return json({ok:true})}
-  const col=db().collection(type);let output;
+  const col=db().collection(type);const audit=db().collection('audit');let output;
   if(type==='bills'||type==='challans'){
    output=await db().runTransaction(async(tx)=>{
     const counter=db().collection('_counters').doc(type);const cs=await tx.get(counter);
-    if(!cs.exists)throw new HttpError(409,'Next serial not configured. Set it in Settings after checking the paper registers.');
+    if(!cs.exists)throw new HttpError(409,'Next '+(type==='bills'?'bill':'challan')+' number is missing. Set it in Settings → Serial numbering using the paper register.');
     const current=Number(cs.data()?.next);
     if(!Number.isSafeInteger(current)||current<1)throw new HttpError(400,'Invalid next number');
     const id=col.doc();const serial=String(current);
     tx.set(counter,{next:current+1});tx.create(id,{...data,[type==='bills'?'billNo':'challanNo']:serial,createdAt:now(),createdBy:user.uid});
+    tx.create(audit.doc(),{action:'create',type,recordId:id.id,at:now(),by:user.uid});
     return {id:id.id,serial};
    });
+   return json(output,201);
   }else if(type==='payments'){
     const key=req.headers.get('x-idempotency-key');
     if(!key || !/^[a-zA-Z0-9_-]{16,80}$/.test(key))throw new HttpError(400,'Idempotency key required');
@@ -88,7 +93,7 @@ export async function POST(req,{params}){
     }
     output={id};
   }else{const r=await col.add({...data,createdAt:now(),createdBy:user.uid});output={id:r.id}}
-  await db().collection('audit').add({action:'create',type,recordId:output.id,at:now(),by:user.uid});
+  await audit.add({action:'create',type,recordId:output.id,at:now(),by:user.uid});
   return json(output,201);
  }catch(e){return handle(e)}
 }
@@ -107,7 +112,7 @@ export async function PATCH(req,{params}){
   }else{
    if(type==='bills'&&old.data().status!=='draft')throw new HttpError(409,'Posted bills cannot be silently edited');
    if(type==='challans')throw new HttpError(409,'Issued challans are immutable');
-   const updated=sanitize(type,input);
+   const updated=sanitize(type,type==='bills'&&!input.postingDate?{...input,postingDate:old.data().postingDate}:input);
    if(type==='bills')updated.status='draft';
    await ref.update({...updated,updatedAt:now(),updatedBy:user.uid});
   }
