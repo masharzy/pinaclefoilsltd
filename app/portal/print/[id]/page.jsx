@@ -3,7 +3,7 @@ import {useEffect,useState} from 'react';
 import {useParams} from 'next/navigation';
 import {onAuthStateChanged} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
-import {challanDate as dateText} from '@/lib/challan-format.mjs';
+import {billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
 import {BillTable,ChallanDocument} from '../../document-layout';
 
@@ -15,15 +15,15 @@ function BillPrint({record:r,company:c}){
   <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
   <div className="bill-layout-meta"><div>
    {field('D. Challan No.',r.challanNo)}
-   {field('Challan Date',dateText(r.challanDate))}
+   {field('Challan Date',billDateText(r.challanDate))}
    {field('Order No.',r.orderNo)}
-   {field('Order Date',dateText(r.orderDate))}
+   {field('Order Date',billDateText(r.orderDate))}
    {String(r.vendorCode??'').trim()&&field('Vendor Code',r.vendorCode)}
   </div><div>
    {field('Bill No.',r.billNo)}
-   {field('Bill Date',dateText(r.billDate))}
+   {field('Bill Date',billDateText(r.billDate))}
    {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
-   {String(r.grnDate??'').trim()&&field('GR Date',dateText(r.grnDate))}
+   {String(r.grnDate??'').trim()&&field('GR Date',billDateText(r.grnDate))}
   </div></div>
   {field('MR / MRS / MESSRS',<strong>{c?.name}</strong>)}
   {field('Address',c?.address)}

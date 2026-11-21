@@ -5,6 +5,7 @@ import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredS
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
+import {billDateText,parseBillDate} from '@/lib/bill-date.mjs';
 import {calculateBill,closingBalance,takaInWords} from '@/lib/accounting.mjs';
 import {BillTable,ChallanDocument} from './document-layout';
 import StaffManagement from './staff-management';
@@ -64,8 +65,23 @@ function SerialNumberForm({label,current,onSave}){
   {error&&<p className="error-message" role="alert">{error}</p>}
  </form>;
 }
+function BillDateInput({label,value,onChange,readOnly}){
+ const [draft,setDraft]=useState(()=>billDateText(value));
+ return <input aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly}
+  value={readOnly?billDateText(value):draft} onChange={event=>{
+   const input=event.currentTarget;
+   const typed=input.value;
+   const digits=typed.replace(/\D/g,'').slice(0,8);
+   const next=/^\d{4}-\d{2}-\d{2}$/.test(typed)?billDateText(typed):[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join(' - ');
+   const iso=parseBillDate(next);
+   input.setCustomValidity(next&&!iso?'Enter a valid date in DD - MM - YYYY format.':'');
+   setDraft(next);
+   onChange(iso);
+  }}/>;
+}
+
 function BillField({label,type='text',value='',onChange,readOnly=false,note}){
- return <div className="bill-field-group"><label className="bill-layout-field"><span>{label}:</span><input type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/></label>
+ return <div className="bill-field-group"><label className="bill-layout-field"><span>{label}:</span>{type==='date'?<BillDateInput label={label} value={value} onChange={onChange} readOnly={readOnly}/>:<input aria-label={label} type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/>}</label>
  {note&&<small style={{visibility:String(value??'').trim()?'visible':'hidden'}}>{note}</small>}</div>;
 }
 const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',packingDetails:'',grossWeightKg:'',batchNo:''});
