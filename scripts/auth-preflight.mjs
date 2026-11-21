@@ -9,7 +9,13 @@ if(!projectId&&!clientEmail&&!rawKey){
  console.log('[auth-preflight] Firebase server credential variables are absent; skipping local development check.');
  process.exit(0);
 }
-if(!projectId||!clientEmail||!rawKey)throw Error('[auth-preflight] Required server credentials are incomplete.');
+if(!projectId||!clientEmail||!rawKey){
+ if(process.env.VERCEL_ENV==='preview'){
+   console.warn('[auth-preflight] Preview has no server service-account secrets. Public UI can build; authenticated API integration is deliberately unavailable.');
+   process.exit(0);
+ }
+ throw Error('[auth-preflight] Required server credentials are incomplete.');
+}
 const privateKey=normalizePrivateKey(rawKey);
 try{
  createPrivateKey(privateKey);
