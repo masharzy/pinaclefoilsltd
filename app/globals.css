@@ -211,7 +211,7 @@
   min-height:0;
   zoom:var(--document-print-scale,1);break-inside:avoid;
  }
- .invoice-paper.bill-layout.document-print{--document-top-gap:2in}
+ .invoice-paper.bill-layout.document-print{--document-top-gap:1.5in}
  .challan-paper.document-print{
   --document-top-gap:2.5in;
   min-height:calc(279mm / var(--document-print-scale,1));
