@@ -53,12 +53,14 @@ function SerialNumberForm({label,current,onSave}){
   finally{setSaving(false)}
  }
  return <form onSubmit={submit} style={{marginBottom:16}}>
-  <label className="field">
-   <span>{label}</span>
-   <input type="text" inputMode="numeric" required maxLength={13} value={value} disabled={saving} onChange={event=>{setDraft(event.target.value);setStatus('');setError('')}}/>
-  </label>
-  <button type="submit" className="primary-action" style={{marginTop:8}} disabled={saving||!value||Number(value)===current}>{saving?'Saving…':'Save'}</button>
-  {status&&<small role="status" style={{marginLeft:10}}>{status}</small>}
+  <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'end',gap:8}}>
+   <label className="field">
+    <span>{label}</span>
+    <input type="text" inputMode="numeric" required maxLength={13} value={value} disabled={saving} onChange={event=>{setDraft(event.target.value);setStatus('');setError('')}}/>
+   </label>
+   <button type="submit" className="primary-action" style={{minHeight:43}} disabled={saving||!value||Number(value)===current}>{saving?'Saving…':'Save'}</button>
+  </div>
+  {status&&<small role="status">{status}</small>}
   {error&&<p className="error-message" role="alert">{error}</p>}
  </form>;
 }
