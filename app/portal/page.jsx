@@ -133,7 +133,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   if(isBill&&selectedChallan){payload.challanNo=selectedChallan.challanNo;payload.challanDate=selectedChallan.date}
   if(!editing){
    const next=Number(serialValue);
-   if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(next)||next<1||next>1e12){
+   if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(next)||next<1||(serialDraft!==null&&next>1e12)){
     setSaveError('Enter a valid '+(isBill?'bill':'challan')+' number.');return;
    }
    if(serialDraft===null)payload.expectedSerial=next;
