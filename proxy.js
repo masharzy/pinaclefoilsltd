@@ -8,7 +8,7 @@ export function proxy(request){
    "object-src 'none'",
    "frame-ancestors 'none'",
    "form-action 'self'",
-   `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://www.google.com https://www.gstatic.com`,
+   `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com`,
    "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'",
    "font-src 'self' https://fonts.gstatic.com",
    "img-src 'self' data: https://www.google.com https://www.gstatic.com",

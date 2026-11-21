@@ -1,3 +1,4 @@
+import {headers} from 'next/headers';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import PinnacleV8Runtime from './pinnacle-v8-runtime';
@@ -31,6 +32,7 @@ const realSubmit=`$('fm').addEventListener('submit',async function(e){
 });`;
 const runtime=sourceRuntime.replace(oldSubmit,realSubmit);
 export const metadata={title:'Pinnacle Foils Limited — Printed Aluminium Foil for Pharmaceutical Packaging',description:'Pinnacle Foils Limited. Aluminium foil printing for pharmaceutical packaging in Dhour, Turag, Dhaka.'};
-export default function Home(){
-  return <><style dangerouslySetInnerHTML={{__html:css}}/><div dangerouslySetInnerHTML={{__html:markup}}/><PinnacleV8Runtime scriptCode={runtime}/></>;
+export default async function Home(){
+  const nonce=(await headers()).get('x-nonce')||'';
+  return <><style dangerouslySetInnerHTML={{__html:css}}/><div dangerouslySetInnerHTML={{__html:markup}}/><PinnacleV8Runtime scriptCode={runtime} nonce={nonce}/></>;
 }
