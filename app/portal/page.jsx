@@ -212,7 +212,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   </div>
  </div>
  {duplicate&&<div className="toolbar">
-  <input aria-label="Reference bill number" inputMode="numeric" placeholder="Reference bill number (optional)" value={referenceInput} disabled={referenceLoading} onChange={event=>setReferenceInput(event.target.value)}/>
+  <input aria-label="Reference bill number" autoCapitalize="characters" placeholder="Reference bill number (optional)" value={referenceInput} disabled={referenceLoading} onChange={event=>setReferenceInput(event.target.value)}/>
   <Action disabled={referenceLoading||!referenceInput} onClick={loadReference}>{referenceLoading?'Loading…':'Load reference bill'}</Action>
   {referenceError&&<span className="error-message" role="alert">{referenceError}</span>}
  </div>}
