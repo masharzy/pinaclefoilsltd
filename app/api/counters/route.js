@@ -1,3 +1,4 @@
+import {firstFreeSerial} from '@/lib/document-serial.mjs';
 import {limitMutation} from '@/lib/rate-limit';
 import {db} from '@/lib/firebase-admin';
 import {authorize,handle,json,body,sameOrigin,HttpError} from '@/lib/security';
@@ -6,7 +7,14 @@ export async function GET(req){try{
  const type=new URL(req.url).searchParams.get('type');
  if(type!==null&&!['bills','challans'].includes(type))throw new HttpError(400,'Invalid counter');
  await authorize(req,type?type+'.write':'settings.manage');
- const ids=type?[type]:['bills','challans'];const rows=await Promise.all(ids.map(x=>db().collection('_counters').doc(x).get()));return json({items:Object.fromEntries(rows.map((r,i)=>[ids[i],r.exists?Number(r.data()?.next):null]))})}catch(e){return handle(e)}}
+ const ids=type?[type]:['bills','challans'];
+ const firestore=db();
+ const entries=await Promise.all(ids.map(async key=>{
+  const snapshot=await firestore.collection('_counters').doc(key).get();
+  const current=snapshot.exists?Number(snapshot.data()?.next):null;
+  return [key,await firstFreeSerial(firestore.collection(key),key,current)];
+ }));
+ return json({items:Object.fromEntries(entries)})}catch(e){return handle(e)}}
 export async function PATCH(req){
  try{sameOrigin(req);const u=await authorize(req,'settings.manage');await limitMutation(u,'counters-change',10,3600000);const x=await body(req);if(!['bills','challans'].includes(x.type))throw new HttpError(400,'Invalid counter');
   const next=Number(x.next);if(!Number.isSafeInteger(next)||next<1||next>1e12)throw new HttpError(400,'Invalid next serial');

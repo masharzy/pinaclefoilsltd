@@ -1,3 +1,4 @@
+import {firstFreeSerial,serialQuery} from '@/lib/document-serial.mjs';
 import {createHash} from 'node:crypto';
 import {limitMutation} from '@/lib/rate-limit';
 import { db } from '@/lib/firebase-admin';
@@ -52,7 +53,21 @@ function expose(type,id,d){
 }
 async function companyExists(id){const d=await db().collection('companies').doc(id).get();if(!d.exists)throw new HttpError(400,'Unknown company')}
 export async function GET(req,{params}){
- try{const type=(await params).type;must(spec[type],'Invalid entity');await authorize(req,spec[type][0]);
+ try{const type=(await params).type;must(spec[type],'Invalid entity');
+  const query=new URL(req.url).searchParams;
+  const check=query.get('checkSerial'),reference=query.get('referenceBill');
+  if(check!==null||reference!==null){
+   must(check!==null?['bills','challans'].includes(type):type==='bills','Invalid document type');
+   await authorize(req,check!==null?spec[type][1]:'bills.read');
+   const number=Number(check??reference);
+   must(Number.isSafeInteger(number)&&number>0,'Invalid serial number');
+   const snap=await serialQuery(db().collection(type),type,number).get();
+   if(check!==null)return json({exists:!snap.empty});
+   if(snap.empty)throw new HttpError(404,'Reference bill not found.');
+   const entry=snap.docs[0];
+   return json({item:expose(type,entry.id,entry.data())});
+  }
+  await authorize(req,spec[type][0]);
   if(type==='settings'){const doc=await db().collection('settings').doc('main').get();return json({items:[{id:'main',...COMPANY,...(doc.data()||{})}]})}
   const snap=await db().collection(type).limit(1200).get();
   const items=snap.docs.map(d=>expose(type,d.id,d.data()));
@@ -72,15 +87,18 @@ export async function POST(req,{params}){
     const custom=input.requestedSerial;
     if(current!==null&&(!Number.isSafeInteger(current)||current<1))throw new HttpError(409,'Invalid next number. Check Settings → Serial numbering.');
     if(custom!=null&&(!Number.isSafeInteger(custom)||custom<1||custom>1e12))throw new HttpError(400,'Enter a valid serial number.');
-    if(input.expectedSerial!=null&&input.expectedSerial!==current)throw new HttpError(409,'The next serial number changed. Review the new number and save again.');
-    const assigned=custom??current;
+    const available=await firstFreeSerial(col,type,current,query=>tx.get(query));
+    if(input.expectedSerial!=null&&input.expectedSerial!==available)throw new HttpError(409,'The next serial number changed. Review the new number and save again.');
+    const assigned=custom??available;
     if(assigned==null)throw new HttpError(409,'Enter a serial number to start the sequence.');
     const serial=String(assigned);
     const numberField=type==='bills'?'billNo':'challanNo';
-    const existing=await tx.get(col.where(numberField,'in',[serial,assigned]).limit(1));
-    if(!existing.empty)throw new HttpError(409,'Number '+serial+' is already in use. Enter another number.');
+    if(custom!=null&&custom!==available&&!(await tx.get(serialQuery(col,type,assigned))).empty)throw new HttpError(409,'Number '+serial+' already exists. Please change the serial number.');
+    const next=available==null||assigned===available
+     ?await firstFreeSerial(col,type,assigned+1,query=>tx.get(query))
+     :available;
     const id=col.doc();
-    tx.set(counter,{next:Math.max(current??1,assigned+1)},{merge:true});
+    tx.set(counter,{next},{merge:true});
     tx.create(id,{...data,[numberField]:serial,createdAt:now(),createdBy:user.uid});
     tx.create(audit.doc(),{action:'create',type,recordId:id.id,at:now(),by:user.uid});
     return {id:id.id,serial};

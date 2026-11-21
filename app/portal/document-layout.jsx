@@ -40,7 +40,7 @@ export function ChallanDocument({record:r,company:c,settings:s={},fields}){
   <div className="challan-heading">
    <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.</span>{fields?.orderNo??<b>{r.orderNo||r.poNo||''}</b>}</div><div className="challan-inline"><span>DATE:</span>{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
-   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{fields?.challanNo??<b>{r.challanNo}</b>}</div><div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
+   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{fields?.challanNo??<b>{r.challanNo}</b>}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
   </div>
   <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> {fields?.company??<strong>{c?.name||''}</strong>}</div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
   <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
@@ -69,11 +69,12 @@ export function ChallanDocument({record:r,company:c,settings:s={},fields}){
  </article>
 }
 
-export function BillPrint({record:r,company:c}){
+export function BillPrint({record:r,company:c,duplicate=false,referenceBill=''}){
  const rows=r.items||[];
  const field=(label,value)=><div className="bill-layout-field"><span>{label}:</span><div className="bill-address">{value||''}</div></div>;
  return <article className="invoice-paper bill-layout">
-  <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
+  <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
+  {duplicate&&referenceBill&&<p>Reference Bill: {referenceBill}</p>
   <div className="bill-layout-meta"><div>
    {field('D. Challan No.',r.challanNo)}
    {field('Challan Date',billDateText(r.challanDate))}

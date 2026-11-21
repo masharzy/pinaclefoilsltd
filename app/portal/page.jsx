@@ -94,27 +94,62 @@ function BillDateInput({label,value,onChange,readOnly}){
  </div>;
 }
 
-function BillField({label,type='text',value='',onChange,readOnly=false,note,placeholder}){
- return <div className="bill-field-group"><div className="bill-layout-field"><span>{label}:</span>{type==='date'?<BillDateInput label={label} value={value} onChange={onChange} readOnly={readOnly}/>:<input aria-label={label} type={type} placeholder={placeholder} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/>}</div>
+function BillField({label,type='text',value='',onChange,readOnly=false,note,placeholder,invalid}){
+ return <div className="bill-field-group"><div className="bill-layout-field"><span>{label}:</span>{type==='date'?<BillDateInput label={label} value={value} onChange={onChange} readOnly={readOnly}/>:<input aria-label={label} type={type} aria-invalid={invalid||undefined} placeholder={placeholder} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/>}</div>
  {note&&<small style={{visibility:String(value??'').trim()?'visible':'hidden'}}>{note}</small>}</div>;
 }
 const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',packingDetails:'',grossWeightKg:'',batchNo:''});
-function BillForm({kind,companies,challans,products,editing,onClose,onDone,settings}){
- const isBill=kind==='bills';const [form,setForm]=useState(editing?{
+function documentFormData(editing){return editing?{
   ...editing,items:(editing.items||[]).map(i=>({product:i.product,quantityKg:String(i.quantityKg),wastageKg:String(i.wastageKg||0),rateTkPerKg:String(i.rateTkPerKg||0),packingDetails:i.packingDetails||'',grossWeightKg:i.grossWeightKg??'',batchNo:i.batchNo||''}))
- }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',notes:''});
+ }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',notes:''}}
+function BillForm({kind,companies,challans,products,editing,onClose,onDone,settings,duplicate=false,onDuplicatePrint}){
+ const isBill=kind==='bills';
+ const [form,setForm]=useState(()=>documentFormData(editing));
+ const [referenceInput,setReferenceInput]=useState('');
+ const [referenceBill,setReferenceBill]=useState('');
+ const [referenceLoading,setReferenceLoading]=useState(false);
+ const [referenceError,setReferenceError]=useState('');
+ const [formVersion,setFormVersion]=useState(0);
+ async function loadReference(){
+  if(!/^\d+$/.test(referenceInput)||!Number.isSafeInteger(Number(referenceInput))||Number(referenceInput)<1){
+   setReferenceError('Enter a valid reference bill number.');return;
+  }
+  setReferenceLoading(true);setReferenceError('');
+  try{
+   const {item}=await api('/records/bills?referenceBill='+encodeURIComponent(referenceInput));
+   setForm(documentFormData(item));
+   setReferenceBill(String(item.billNo));
+   setFormVersion(version=>version+1);
+  }catch(error){setReferenceError(error.message)}
+  finally{setReferenceLoading(false)}
+ }
  const [busy,setBusy]=useState(false);
  const [saveError,setSaveError]=useState('');
  const [referencesOpen,setReferencesOpen]=useState(false);
  const [nextSerial,setNextSerial]=useState(undefined);
  const [serialDraft,setSerialDraft]=useState(null);
  const serialValue=serialDraft??String(nextSerial??'');
+ const [serialCheck,setSerialCheck]=useState(null);
+ const checkedSerial=serialCheck?.value===serialDraft?serialCheck:null;
+ const existingSerial=!duplicate&&checkedSerial?.exists;
+ const serialMessage=existingSerial?(kind==='bills'?'Bill':'Challan')+' number already exists. Please change the serial number.':'';
+ useEffect(()=>{
+  if(duplicate||editing||serialDraft==null||!/^\d+$/.test(serialDraft)||Number(serialDraft)<1)return;
+  let active=true;
+  const timeout=window.setTimeout(async()=>{
+   try{
+    const result=await api('/records/'+kind+'?checkSerial='+encodeURIComponent(serialDraft));
+    if(active)setSerialCheck({value:serialDraft,exists:result.exists});
+   }catch{}
+  },220);
+  return()=>{active=false;window.clearTimeout(timeout)};
+ },[kind,serialDraft,duplicate,editing]);
  const serialLabel=isBill?'Bill No.':'Challan No.';
   const [serialAttempt,setSerialAttempt]=useState(0);
  const [serialError,setSerialError]=useState('');
- const serialPlaceholder=serialError?'Enter number':nextSerial===undefined?'Loading…':'Enter number';
+ const serialPlaceholder=duplicate?'Enter number':serialError?'Enter number':nextSerial===undefined?'Loading…':'Enter number';
  useEffect(()=>{
-  if(editing)return;
+  if(editing||duplicate)return;
   let active=true;
   setNextSerial(undefined);
   setSerialError('');
@@ -122,7 +157,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
    if(active)setNextSerial(data.items[kind]);
   }).catch(error=>{if(active)setSerialError(error.message)});
   return()=>{active=false};
- },[kind,editing,serialAttempt]);
+ },[kind,editing,duplicate,serialAttempt]);
  const change=(name,v)=>setForm(f=>({...f,[name]:v}));
  const rowChange=(i,k,v)=>setForm(f=>({...f,items:f.items.map((r,j)=>i===j?{...r,[k]:v}:r)}));
  const selectedChallan=challans.find(c=>c.id===form.challanId&&c.companyId===form.companyId);
@@ -131,6 +166,14 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  async function save(e){e.preventDefault();setSaveError('');setBusy(true);try{
   const payload={...form};
   if(isBill&&selectedChallan){payload.challanNo=selectedChallan.challanNo;payload.challanDate=selectedChallan.date}
+  if(existingSerial){setSaveError(serialMessage);return}
+  if(duplicate){
+   const number=Number(serialValue);
+   if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(number)||number<1){setSaveError('Enter a valid bill number.');return}
+   if(!company||!billCalc){setSaveError('Select a company and enter valid products before printing.');return}
+   onDuplicatePrint({type:'bills',record:{...payload,...billCalc,billNo:serialValue},company,duplicate:true,referenceBill});
+   onClose();return;
+  }
   if(!editing){
    const next=Number(serialValue);
    if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(next)||next<1||(serialDraft!==null&&next>1e12)){
@@ -144,9 +187,10 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   onDone();onClose();
  }catch(err){
   setSaveError(err.message);
+  if(!editing&&!duplicate&&serialDraft!=null&&err.message.includes('already exists'))setSerialCheck({value:serialDraft,exists:true});
   if(!editing&&err.message.startsWith('The next serial number changed'))setSerialAttempt(attempt=>attempt+1);
  }finally{setBusy(false)}}
- return <Dialog title={isBill?(editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy} error={saveError} documentForm>
+ return <Dialog title={isBill?(duplicate?'Duplicate Bill Print':editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy||referenceLoading} saveLabel={duplicate?'Print':'Save'} error={saveError} documentForm>
  <div className={isBill?'document-entry-toolbar bill-entry-toolbar':'document-entry-toolbar'}>
   <div className="bill-row-actions">
    {serialError&&!editing&&<button type="button" className="secondary-action" onClick={()=>setSerialAttempt(attempt=>attempt+1)}>Retry next number</button>}
@@ -164,8 +208,14 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   </div>)}
   </div>
  </div>
- {isBill?<div className="bill-layout">
-  <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
+ {duplicate&&<div className="toolbar">
+  <input aria-label="Reference bill number" inputMode="numeric" placeholder="Reference bill number (optional)" value={referenceInput} disabled={referenceLoading} onChange={event=>setReferenceInput(event.target.value)}/>
+  <Action disabled={referenceLoading||!referenceInput} onClick={loadReference}>{referenceLoading?'Loading…':'Load reference bill'}</Action>
+  {referenceError&&<span className="error-message" role="alert">{referenceError}</span>}
+ </div>}
+ {isBill?<div className="bill-layout" key={formVersion}>
+  <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
+  {duplicate&&referenceBill&&<p>Reference Bill: {referenceBill}</p>
   <div className="bill-layout-meta">
    <div>
     <BillField label="D. Challan No." value={selectedChallan?.challanNo??form.challanNo} readOnly={!!selectedChallan} onChange={v=>change('challanNo',v)}/>
@@ -175,7 +225,8 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
     <BillField label="Vendor Code" value={form.vendorCode} onChange={v=>change('vendorCode',v)} note="Incepta only · Optional"/>
    </div>
    <div>
-    <BillField label="Bill No." value={editing?.billNo??serialValue} placeholder={serialPlaceholder} readOnly={!!editing} onChange={value=>setSerialDraft(value.replace(/\D/g,'').slice(0,13))}/>
+    <BillField label="Bill No." value={editing?.billNo??serialValue} placeholder={serialPlaceholder} invalid={existingSerial} readOnly={!!editing} onChange={value=>setSerialDraft(value.replace(/\D/g,'').slice(0,13))}/>
+    {serialMessage&&<p className="serial-field-error" role="alert">{serialMessage}</p>}
     <BillField label="Bill Date" type="date" value={form.billDate} onChange={v=>change('billDate',v)}/>
     <BillField label="GR No." value={form.grnNo} onChange={v=>change('grnNo',v)} note="Incepta only"/>
     <BillField label="GR Date" type="date" value={form.grnDate} onChange={v=>change('grnDate',v)} note="Incepta only"/>
@@ -194,7 +245,8 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  </div>:<>
   <datalist id="challan-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
   <ChallanDocument record={form} company={company} settings={settings} fields={{
-   challanNo:<input aria-label={serialLabel} inputMode="numeric" value={editing?.challanNo??serialValue} placeholder={serialPlaceholder} readOnly={!!editing} onChange={event=>setSerialDraft(event.target.value.replace(/\D/g,'').slice(0,13))}/>,
+   challanNo:<input aria-label={serialLabel} inputMode="numeric" value={editing?.challanNo??serialValue} placeholder={serialPlaceholder} aria-invalid={existingSerial||undefined} readOnly={!!editing} onChange={event=>setSerialDraft(event.target.value.replace(/\D/g,'').slice(0,13))}/>,
+   serialMessage,
    orderNo:<input aria-label="Order number" value={form.orderNo} onChange={e=>change('orderNo',e.target.value)}/>,
    orderDate:<input aria-label="Order date" type="date" value={form.orderDate} onChange={e=>change('orderDate',e.target.value)}/>,
    date:<input aria-label="Delivery date" type="date" required value={form.date} onChange={e=>change('date',e.target.value)}/>,
@@ -416,6 +468,7 @@ export default function Portal(){
   {screen!=='Staff & Access'&&<div><h1>{screen}</h1><p>{headingDesc}</p></div>}
   <div className="portal-refresh-actions">
    <Action disabled={refreshing} onClick={()=>refresh()}>{refreshing?'Refreshing…':'Refresh'}</Action>
+   {!firstLoad&&screen==='Bills'&&<Action disabled={printing} onClick={()=>act('duplicateBill')}>Duplicate Bill Print</Action>}
    {!firstLoad&&actionButton()}
   </div>
  </div>
@@ -450,6 +503,7 @@ export default function Portal(){
   <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
  </div>}
  </div></main>
+ {modal==='duplicateBill'&&<BillForm kind="bills" duplicate companies={companies} products={products} challans={challans} settings={settings} onClose={()=>setModal('')} onDuplicatePrint={model=>{setPrinting(true);setPrintModel(model)}}/>}
  {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
  {modal==='products'?<ProductForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('products')} fail={safe}/>:null}
