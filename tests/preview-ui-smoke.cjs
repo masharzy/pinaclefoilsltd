@@ -29,6 +29,9 @@ const routes=[
     await page.waitForTimeout(1600);
     if((await page.locator('body').innerText()).includes('Authentication Required'))throw Error('Vercel preview protection prevented browser testing');
     const text=await page.locator('body').innerText();
+    fs.writeFileSync('test-results/'+(route==='/'?'home':route.slice(1))+'-body.txt',text.slice(0,2800));
+    await page.screenshot({path:'test-results/'+(route==='/'?'home':route.slice(1))+'-first.png',fullPage:false});
+    console.log('BROWSER BODY',route,'URL',page.url(),'TEXT',text.slice(0,360).replace(/\s+/g,' '));
     assert(text.includes(content),route+' missing content: '+content);
     assert(await page.locator(selector).count(),route+' missing '+selector);
     if(route==='/'){
