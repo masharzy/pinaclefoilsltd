@@ -2,7 +2,6 @@
 import {COMPANY} from '@/lib/company';
 import {useEffect,useMemo,useState,useRef} from 'react';
 import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredScreen,SCREEN_CACHE_KEY,SCREEN_RESOURCES,SCREEN_PERMISSIONS,ACCOUNT_REFRESH_TTL,RESOURCE_TTL,REPORT_TTL,PORTAL_REFRESH_INTERVAL} from '@/lib/portal-performance.mjs';
-import {CalendarDays} from 'lucide-react';
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
@@ -72,40 +71,50 @@ function openNativeDatePicker(event){
  try{event.currentTarget.showPicker?.()}
  catch{/* The browser's default date control remains available. */}
 }
-function BillDateInput({label,value,onChange,readOnly}){
+function BillDateInput({label,value,onChange,readOnly,required}){
+ const monthOf=iso=>Number(iso.slice(0,4))*12+Number(iso.slice(5,7))-1;
  const [draft,setDraft]=useState(()=>billDateText(value));
- const textInput=useRef(null);
- const calendarInput=useRef(null);
- function openCalendar(){
-  try{calendarInput.current?.showPicker?.()}
-  catch{/* The calendar icon still supports the browser's default picker. */}
+ const [open,setOpen]=useState(false);
+ const [month,setMonth]=useState(()=>monthOf(parseBillDate(billDateText(value))||today()));
+ const input=useRef(null);
+ const year=Math.floor(month/12),index=month%12;
+ const first=new Date(0);
+ first.setUTCFullYear(year,index,1);
+ const end=new Date(first);
+ end.setUTCMonth(index+1,0);
+ function update(text){
+  const iso=parseBillDate(text);
+  input.current.setCustomValidity(text&&!iso?'Enter a valid date in DD - MM - YYYY format.':'');
+  setDraft(text);
+  if(iso)setMonth(monthOf(iso));
+  onChange(iso);
  }
- return <div className="bill-date-control"><input ref={textInput} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly} onClick={readOnly?undefined:openCalendar}
-  value={readOnly?billDateText(value):draft} onChange={event=>{
-   const input=event.currentTarget;
-   const typed=input.value;
-   const digits=typed.replace(/\D/g,'').slice(0,8);
-   const next=/^\d{4}-\d{2}-\d{2}$/.test(typed)?billDateText(typed):[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join(' - ');
-   const iso=parseBillDate(next);
-   input.setCustomValidity(next&&!iso?'Enter a valid date in DD - MM - YYYY format.':'');
-   setDraft(next);
-   onChange(iso);
-  }}/>
-  {!readOnly&&<button type="button" aria-label={'Type '+label} title="Type date" className="secondary-action" style={{flexShrink:0,padding:'0 6px'}} onClick={()=>{
-   textInput.current?.focus();
-   textInput.current?.select();
-  }}>Type</button>}
-  {!readOnly&&<span className="bill-date-calendar">
-   <CalendarDays size={16} aria-hidden="true"/>
-   <input ref={calendarInput} type="date" aria-label={'Choose '+label+' from calendar'} value={parseBillDate(draft)}
-    onClick={openCalendar}
-    onChange={event=>{
-     const next=event.currentTarget.value;
-     textInput.current?.setCustomValidity('');
-     setDraft(billDateText(next));
-     onChange(next);
-    }}/>
-  </span>}
+ return <div className="bill-date-control" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false)}}
+  onKeyDown={event=>{if(event.key==='Escape'&&open){event.stopPropagation();input.current.focus();setOpen(false)}}}>
+  <input ref={input} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly} required={required}
+   value={readOnly?billDateText(value):draft} onFocus={()=>setOpen(!readOnly)} onClick={()=>setOpen(!readOnly)}
+   onChange={event=>{
+    const text=event.target.value;
+    const digits=text.replace(/\D/g,'').slice(0,8);
+    update(/^\d{4}-\d{2}-\d{2}$/.test(text)?billDateText(text):[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join(' - '));
+    setOpen(true);
+   }}/>
+  {open&&!readOnly&&<div className="bill-calendar-popup" role="group" aria-label={label+' calendar'} onMouseDown={event=>event.preventDefault()}>
+   <div className="bill-calendar-heading">
+    <button type="button" aria-label="Previous month" disabled={month<=12} onClick={()=>setMonth(month-1)}>‹</button>
+    <strong aria-live="polite">{first.toLocaleDateString('en',{month:'long',year:'numeric',timeZone:'UTC'})}</strong>
+    <button type="button" aria-label="Next month" disabled={month>=119999} onClick={()=>setMonth(month+1)}>›</button>
+   </div>
+   <div className="bill-calendar-grid">
+    {['Su','Mo','Tu','We','Th','Fr','Sa'].map(day=><span key={day}>{day}</span>)}
+    {Array.from({length:first.getUTCDay()},(_,i)=><span key={'blank'+i}/>)}
+    {Array.from({length:end.getUTCDate()},(_,i)=>{
+     const iso=[String(year).padStart(4,'0'),String(index+1).padStart(2,'0'),String(i+1).padStart(2,'0')].join('-');
+     return <button type="button" key={iso} aria-label={billDateText(iso)} aria-pressed={parseBillDate(draft)===iso}
+      onClick={()=>{update(billDateText(iso));input.current.focus();setOpen(false)}}>{i+1}</button>;
+    })}
+   </div>
+  </div>}
  </div>;
 }
 
@@ -220,7 +229,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
     {form.items.map((item,i)=><Input key={i} label={'WASTAGE KG · ITEM '+(i+1)} type="number" step="any" value={item.wastageKg} onChange={v=>rowChange(i,'wastageKg',v)}/>)}
    </div>):(<div className="form-grid">
    <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
-   <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
+   <BillField label="PO Date" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
   </div>)}
   </div>
  </div>
@@ -263,8 +272,8 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
    challanNo:<input aria-label={serialLabel} inputMode="numeric" value={editing?.challanNo??serialValue} placeholder={serialPlaceholder} aria-invalid={existingSerial||undefined} readOnly={!!editing} onChange={event=>setSerialDraft(event.target.value.replace(/\D/g,'').slice(0,13))}/>,
    serialMessage,
    orderNo:<input aria-label="Order number" value={form.orderNo} onChange={e=>change('orderNo',e.target.value)}/>,
-   orderDate:<input aria-label="Order date" type="date" onClick={openNativeDatePicker} value={form.orderDate} onChange={e=>change('orderDate',e.target.value)}/>,
-   date:<input aria-label="Delivery date" type="date" onClick={openNativeDatePicker} required value={form.date} onChange={e=>change('date',e.target.value)}/>,
+   orderDate:<BillDateInput label="Order date" value={form.orderDate} onChange={v=>change('orderDate',v)}/>,
+   date:<BillDateInput label="Delivery date" required value={form.date} onChange={v=>change('date',v)}/>,
    company:<select aria-label="Company" required value={form.companyId} onChange={e=>change('companyId',e.target.value)}>
     <option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
    </select>,

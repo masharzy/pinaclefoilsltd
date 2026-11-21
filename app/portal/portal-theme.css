@@ -73,3 +73,13 @@
  body:has(.portal-direct-print) .portal-shell{display:none!important}
  .portal-direct-print{display:block}
 }
+
+.bill-date-control{position:relative}
+.bill-calendar-popup{position:absolute;z-index:12;top:calc(100% + 4px);left:0;width:min(260px,72vw);box-sizing:border-box;padding:8px;background:#fff;color:#142333;border:1px solid #aebcca;box-shadow:0 4px 14px #14233326;text-align:center;font:13px/1.2 system-ui,sans-serif}
+.challan-right-meta .bill-calendar-popup,.bill-layout-meta>div:nth-child(2) .bill-calendar-popup{left:auto;right:0}
+.bill-calendar-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.bill-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;gap:2px}
+.bill-calendar-popup button{min-height:28px;padding:2px 4px;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit}
+.bill-calendar-popup button:hover,.bill-calendar-popup button:focus-visible{background:#e8edf7}
+.bill-calendar-popup button[aria-pressed="true"]{background:#1f3fbf;color:#fff}
+@media print{.bill-calendar-popup{display:none}}
