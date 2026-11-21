@@ -19,9 +19,25 @@ jobs:
         run: npm install --no-save playwright@1.58.2
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Start local Next.js test server
+        env:
+          NEXT_PUBLIC_FIREBASE_API_KEY: test-only-api-key
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: fake-preview-test
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: fake-preview-test.firebaseapp.com
+          NEXT_PUBLIC_FIREBASE_APP_ID: test-only-app
+        run: |
+          nohup npm run dev -- --hostname 127.0.0.1 > /tmp/pinnacle-next.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/pinnacle-next.log
+          exit 1
       - name: Run public page and signed-out portal smoke tests
         env:
-          SMOKE_URL: https://pinaclefoilsltd-qke62w1z9-mahdyabrarsharzy-7804s-projects.vercel.app
+          SMOKE_URL: http://127.0.0.1:3000
         run: node tests/preview-ui-smoke.cjs
       - name: Upload failure screenshots
         if: always()
