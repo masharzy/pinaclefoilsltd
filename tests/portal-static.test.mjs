@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const portal=readFileSync(new URL('../app/portal/page.jsx',import.meta.url),'utf8');
+const login=readFileSync(new URL('../app/login/page.jsx',import.meta.url),'utf8');
+const security=readFileSync(new URL('../lib/security.js',import.meta.url),'utf8');
+test('sidebar never references removed sectionLast variable',()=>{assert.equal(portal.includes('sectionLast'),false)});
+test('portal no longer blocks on Checking secure access message',()=>{assert.equal(portal.includes('Checking secure access'),false);assert.ok(portal.includes('portal-skeleton'))});
+test('portal loads only current screen resources',()=>{assert.ok(portal.includes('SCREEN_RESOURCES'));assert.ok(portal.includes('RESOURCE_TTL'));assert.ok(!portal.includes("names=['companies','products','bills','challans','payments','documents','staff','backups','settings','counters']"))});
+test('login persists account and session',()=>{assert.ok(login.includes('writeAccountSnapshot'));assert.ok(login.includes("api('/session',{method:'POST'})"))});
+test('server verifies both bearer and HttpOnly cookie, never trusts UI role',()=>{assert.ok(security.includes('verifyIdToken'));assert.ok(security.includes('verifySessionCookie'));assert.ok(security.includes('Cross-site request denied'));assert.ok(security.includes('staffRef.get()'))});

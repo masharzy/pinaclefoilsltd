@@ -50,3 +50,15 @@
 @media(max-width:900px){.portal-shell .portal-main{margin-left:0;width:100%}.portal-shell .portal-sidebar{width:min(280px,85vw);transform:translateX(-101%);box-shadow:15px 0 35px #0003}.portal-shell .portal-sidebar.open{transform:translateX(0)}.portal-shell .portal-top{padding:0 18px}.portal-shell .portal-body{padding:24px 17px}.portal-shell .overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.portal-shell .portal-top{gap:7px;height:60px}.portal-shell .portal-top .user-menu{gap:5px;min-width:0}.portal-shell .portal-top .user-menu span{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.portal-shell .page-heading{align-items:flex-start;flex-direction:column}.portal-shell .overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-shell .stat-card{padding:13px;min-height:105px}.portal-shell .stat-card strong{font-size:19px;word-break:break-word}.portal-shell .data-card,.portal-shell .panel{padding:14px}.portal-shell .portal-body{padding:16px 12px}.portal-shell .panel-grid{grid-template-columns:1fr}}
 @media print{.portal-shell .portal-sidebar,.portal-shell .portal-top{display:none!important}.portal-shell .portal-main{width:100%;margin:0}.portal-shell .portal-body{padding:0}}
+
+/* Session restoration uses a stable dashboard shell, not a blocking login splash. */
+.portal-skeleton{background:linear-gradient(100deg,#e0e5eb 18%,#f2f4f7 34%,#e0e5eb 51%);background-size:220% 100%;animation:pfPortalShimmer 1.5s ease-in-out infinite;border-radius:0}
+.portal-skeleton-title{height:18px;width:155px}
+.portal-skeleton-heading{height:36px;width:min(290px,55%);margin-bottom:26px}
+.portal-skeleton-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.portal-skeleton-card{min-height:132px}
+.portal-skeleton-table{height:260px;margin-top:23px}
+.portal-skeleton-menu{margin:28px 15px;min-height:280px;background:repeating-linear-gradient(180deg,#293745 0 35px,transparent 35px 49px)}
+@keyframes pfPortalShimmer{to{background-position-x:-220%}}
+@media(max-width:900px){.portal-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.portal-skeleton{animation:none}}

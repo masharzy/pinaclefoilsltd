@@ -1,6 +1,7 @@
 'use client';
 import {COMPANY} from '@/lib/company';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useState,useRef} from 'react';
+import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredScreen,SCREEN_CACHE_KEY,SCREEN_RESOURCES,SCREEN_PERMISSIONS,ACCOUNT_REFRESH_TTL,RESOURCE_TTL,REPORT_TTL} from '@/lib/portal-performance.mjs';
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
@@ -70,6 +71,7 @@ function StaffForm({editing,onDone,onClose,fail}){const[f,set]=useState(editing?
 function DocumentForm({companies,onDone,onClose,fail}){const[file,setFile]=useState(null),[companyId,setCompany]=useState(''),[category,setCategory]=useState('challan'),[busy,setBusy]=useState(false);async function save(e){e.preventDefault();if(!file)return fail('Select file');setBusy(true);try{const form=new FormData();form.append('file',file);form.append('companyId',companyId);form.append('category',category);await api('/documents',{method:'POST',body:form});onDone();onClose()}catch(err){fail(err.message)}finally{setBusy(false)}}return <Dialog title="Upload document to Drive" onClose={onClose} onSave={save} busy={busy} saveLabel="Upload"><div className="form-grid"><Field label="DOCUMENT"><input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.docx,.csv" onChange={e=>setFile(e.target.files?.[0])} required/></Field><Select label="RELATED COMPANY" value={companyId} onChange={setCompany} items={companies} blank="Unassigned"/><Select label="CATEGORY" value={category} onChange={setCategory} items={['challan','bill','po','grn','payment','other'].map(x=>({id:x,name:x.toUpperCase()}))}/></div><p className="dashboard-footnote">Files are stored privately on Google Drive; only metadata is kept in Firestore. Max 4 MB per upload in this starter.</p></Dialog>}
 export default function Portal(){
  const [authReady,setReady]=useState(false),[user,setUser]=useState(null),[screen,setScreen]=useState('Overview'),[sidebar,setSidebar]=useState(false);
+ const pendingRef=useRef(new Map()),dataRef=useRef({}),fetchedAtRef=useRef(new Map()),reportCacheRef=useRef(new Map()),reportSequenceRef=useRef(0),detailSequenceRef=useRef(0);
  const [cache,setCache]=useState({}),[report,setReport]=useState(null),[year,setYear]=useState(new Date().getFullYear()),[month,setMonth]=useState(new Date().getMonth()+1),[companyId,setCompanyId]=useState('');
  const [selectedOutstanding,setSelectedOutstanding]=useState(''),[outstandingDetail,setOutstandingDetail]=useState(null);
  const [modal,setModal]=useState(''),[editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[counters,setCounters]=useState({bills:null,challans:null});
@@ -79,34 +81,125 @@ export default function Portal(){
  const cname=id=>companies.find(x=>x.id===id)?.name||'—';
  const safe=err=>{setNotice('');setError(err)};
  const success=x=>{setError('');setNotice(x||'Saved successfully.')};
- async function fetchSet(key){const url=key==='staff'?'/staff':key==='documents'?'/documents':key==='backups'?'/backup':key==='counters'?'/counters':'/records/'+key;const value=await api(url);if(key==='counters')setCounters(value.items);else setCache(prev=>({...prev,[key]:value}));return value;}
- async function refresh(){const names=['companies','products','bills','challans','payments','documents','staff','backups','settings','counters'].filter(key=>{
-   if(key==='staff')return allowed('staff.manage');if(key==='backups')return allowed('backups.manage');if(key==='counters'||key==='settings')return allowed('settings.manage');if(key==='documents')return allowed('documents.read');
-   return allowed(({companies:'companies.read',products:'products.read',bills:'bills.read',challans:'challans.read',payments:'payments.read'})[key]);
- });
- const results=await Promise.allSettled(names.map(fetchSet));
-  const failed=results.map((r,i)=>r.status==='rejected'?names[i]+': '+r.reason.message:null).filter(Boolean);
-  if(failed.length)setError('Some workspace data could not be loaded. '+failed.slice(0,2).join('; '));
+ async function fetchSet(key,{force=true}={}){
+  const stamp=fetchedAtRef.current.get(key)||0;
+  if(!force&&dataRef.current[key]&&Date.now()-stamp<RESOURCE_TTL)return dataRef.current[key];
+  if(pendingRef.current.has(key))return pendingRef.current.get(key);
+  const url=key==='staff'?'/staff':key==='documents'?'/documents':key==='backups'?'/backup':key==='counters'?'/counters':'/records/'+key;
+  const promise=api(url).then(value=>{
+    fetchedAtRef.current.set(key,Date.now());dataRef.current[key]=value;
+    if(key==='counters')setCounters(value.items);
+    else setCache(prev=>({...prev,[key]:value}));
+    return value;
+  }).finally(()=>pendingRef.current.delete(key));
+  pendingRef.current.set(key,promise);
+  return promise;
  }
- useEffect(()=>{let alive=true;try{const {auth}=firebaseClient();const unsub=onAuthStateChanged(auth,async u=>{
-   if(!u){window.location.replace('/login');return}
-   try{const result=await api('/me');if(alive){const account=result.user;const canOpen=perm=>account.role==='owner'||(Array.isArray(account.permissions)&&account.permissions.includes(perm));
-const first=NAV.find(n=>canOpen(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&canOpen('reports.read')));
-setScreen(first?.[0]||'No access');setUser(account);setReady(true)}}catch(e){safe(e.message);if(e.message==='Sign in required')window.location.replace('/login');setReady(true)}
- });return()=>{alive=false;unsub()}}catch(e){safe(e.message);setReady(true)}},[]);
- useEffect(()=>{if(!user)return;refresh().catch(e=>safe(e.message))},[user?.uid]);
- useEffect(()=>{if(!user||!['Bill Entry','Outstanding','Company Ledger'].includes(screen))return;
-if(!allowed('reports.read')&&!allowed(({ 'Bill Entry':'billentry.read',Outstanding:'outstanding.read','Company Ledger':'ledger.read'})[screen]))return;
- const type={'Bill Entry':'bill-entry',Outstanding:'outstanding','Company Ledger':'companywise'}[screen];
- if(type==='companywise'&&!companyId)return;
- api('/reports?'+new URLSearchParams({type,year:String(year),month:String(month),companyId})).then(setReport).catch(e=>{setReport(null);safe(e.message)});
- },[screen,year,month,companyId,cache.bills,cache.payments,user?.uid]);
- useEffect(()=>{let cancelled=false;if(!user||screen!=='Outstanding'||!selectedOutstanding)return;
-   api('/reports?'+new URLSearchParams({type:'outstanding-detail',companyId:selectedOutstanding,year:String(year),month:String(month)}))
-    .then(r=>{if(!cancelled)setOutstandingDetail(r)}).catch(e=>{if(!cancelled){setOutstandingDetail(null);safe(e.message)}});
-   return ()=>{cancelled=true};
+ const accessForKey={companies:'companies.read',products:'products.read',bills:'bills.read',challans:'challans.read',payments:'payments.read',documents:'documents.read',staff:'staff.manage',backups:'backups.manage',settings:'settings.manage',counters:'settings.manage'};
+ function activeKeys(target=screen){return (SCREEN_RESOURCES[target]||[]).filter(key=>allowed(accessForKey[key]));}
+ async function refresh(){const names=activeKeys();const results=await Promise.allSettled(names.map(key=>fetchSet(key,{force:true})));
+  const failed=results.map((r,i)=>r.status==='rejected'?names[i]+': '+r.reason.message:null).filter(Boolean);
+  if(failed.length)safe('Some data failed to refresh. '+failed.slice(0,2).join('; '));
+ }
+ useEffect(()=>{
+   let alive=true;let unsubscribe=()=>{};
+   try{
+     const {auth}=firebaseClient();
+     unsubscribe=onAuthStateChanged(auth,async firebaseUser=>{
+       if(!alive)return;
+       if(!firebaseUser){
+         try{
+           const response=await fetch('/api/session',{credentials:'same-origin',cache:'no-store'});
+           if(response.ok){
+             const session=await response.json();
+             if(!alive)return;
+             writeAccountSnapshot(window.sessionStorage,session.user);
+             setUser(session.user);
+             setScreen(preferredScreen(window.sessionStorage,session.user,NAV.map(n=>n[0])));
+             setReady(true);
+             return;
+           }
+         }catch{}
+         if(!alive)return;
+         clearAccountSnapshot(window.sessionStorage);
+         window.location.replace('/login');
+         return;
+       }
+       const cached=readAccountSnapshot(window.sessionStorage);
+       if(cached?.user?.uid===firebaseUser.uid){
+         setUser(cached.user);
+         setScreen(preferredScreen(window.sessionStorage,cached.user,NAV.map(n=>n[0])));
+         setReady(true);
+         if(Date.now()-cached.at<ACCOUNT_REFRESH_TTL)return;
+       }
+       try{
+         const result=await api('/me');
+         if(!alive)return;
+         writeAccountSnapshot(window.sessionStorage,result.user);
+         setScreen(prev=>cached?.user?.uid===firebaseUser.uid&&
+           (result.user.role==='owner'||result.user.permissions?.includes(SCREEN_PERMISSIONS[prev])||
+             (['Bill Entry','Outstanding','Company Ledger'].includes(prev)&&result.user.permissions?.includes('reports.read')))
+           ?prev:preferredScreen(window.sessionStorage,result.user,NAV.map(n=>n[0])));
+         setUser(result.user);
+         setReady(true);
+       }catch(e){
+         if(!alive)return;
+         if(!cached||cached.user.uid!==firebaseUser.uid||/inactive|denied|mismatch|expired|sign in|permission/i.test(e.message)){
+           clearAccountSnapshot(window.sessionStorage);
+           setUser(null);
+         }
+         safe(e.message);
+         setReady(true);
+       }
+     },e=>{if(alive){safe(e.message);setReady(true)}});
+   }catch(e){safe(e.message);setReady(true)}
+   return()=>{alive=false;unsubscribe()};
+ },[]);
+ useEffect(()=>{
+  if(!user)return;
+  const keys=activeKeys(screen);
+  if(!keys.length)return;
+  Promise.allSettled(keys.map(key=>fetchSet(key,{force:false}))).then(results=>{
+    const failed=results.map((r,i)=>r.status==='rejected'?keys[i]+': '+r.reason.message:null).filter(Boolean);
+    if(failed.length)safe('Could not load '+failed.slice(0,2).join('; '));
+  });
+ },[user?.uid,screen]);
+ useEffect(()=>{
+  if(!user||!['Bill Entry','Outstanding','Company Ledger'].includes(screen))return;
+  if(!allowed('reports.read')&&!allowed(({ 'Bill Entry':'billentry.read',Outstanding:'outstanding.read','Company Ledger':'ledger.read'})[screen]))return;
+  const type={'Bill Entry':'bill-entry',Outstanding:'outstanding','Company Ledger':'companywise'}[screen];
+  if(type==='companywise'&&!companyId)return;
+  const qs=new URLSearchParams({type,year:String(year),month:String(month),companyId});
+  const key=qs.toString(),cached=reportCacheRef.current.get(key);
+  const sequence=++reportSequenceRef.current;
+  if(cached)setReport(cached.value);else setReport(null);
+  if(cached&&Date.now()-cached.at<REPORT_TTL)return;
+  api('/reports?'+key).then(data=>{
+   reportCacheRef.current.set(key,{value:data,at:Date.now()});
+   if(sequence===reportSequenceRef.current)setReport(data);
+  }).catch(e=>{if(sequence===reportSequenceRef.current){if(!cached)setReport(null);safe(e.message)}});
+  return()=>{reportSequenceRef.current++};
+ },[user?.uid,screen,year,month,companyId,cache.bills,cache.payments]);
+ useEffect(()=>{
+  let cancelled=false;
+  if(!user||screen!=='Outstanding'||!selectedOutstanding)return;
+  const key=new URLSearchParams({type:'outstanding-detail',companyId:selectedOutstanding,year:String(year),month:String(month)}).toString();
+  const cached=reportCacheRef.current.get(key);
+  if(cached)setOutstandingDetail(cached.value);else setOutstandingDetail(null);
+  if(cached&&Date.now()-cached.at<REPORT_TTL)return;
+  api('/reports?'+key).then(r=>{
+   reportCacheRef.current.set(key,{value:r,at:Date.now()});
+   if(!cancelled)setOutstandingDetail(r);
+  }).catch(e=>{if(!cancelled){if(!cached)setOutstandingDetail(null);safe(e.message)}});
+  return()=>{cancelled=true};
  },[user?.uid,screen,selectedOutstanding,year,month,cache.bills,cache.payments]);
- function navTo(name){setScreen(name);setSidebar(false);setError('');setNotice('');setQuery('');setReport(null);setEditing(null);setModal('')}
+ function navTo(name){setScreen(name);try{window.sessionStorage.setItem(SCREEN_CACHE_KEY,name)}catch{}setSidebar(false);setError('');setNotice('');setQuery('');setEditing(null);setModal('')}
+ async function logoutPortal(){
+  try{await fetch('/api/session',{method:'DELETE',credentials:'same-origin',headers:{'X-PF-Request':'1'}})}catch{}
+  clearAccountSnapshot(window.sessionStorage);
+  try{await signOut(firebaseClient().auth)}catch{}
+  window.location.replace('/login');
+ }
  const settings={...COMPANY,...(items('settings')[0]||{})};
  const act=(label,edit=null)=>{setEditing(edit);setModal(label);setError('')};
  async function updatePost(item,action){if(!window.confirm(`${action.toUpperCase()} bill #${item.billNo}? Posted/cancelled entries are preserved in audit history.`))return;setBusy(true);try{await api('/records/bills',{method:'PATCH',body:JSON.stringify({id:item.id,action})});await fetchSet('bills');success(`Bill ${action}ed.`)}catch(e){safe(e.message)}finally{setBusy(false)}}
@@ -118,7 +211,7 @@ if(!allowed('reports.read')&&!allowed(({ 'Bill Entry':'billentry.read',Outstandi
  async function submitSettings(e){e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);try{await api('/records/settings',{method:'POST',body:JSON.stringify(Object.fromEntries(f.entries()))});await fetchSet('settings');success('Settings updated.')}catch(e){safe(e.message)}finally{setBusy(false)}}
  async function counterChange(type){const next=prompt(`Next ${type} serial (check existing records first):`,String(counters[type]??''));if(!next)return;try{await api('/counters',{method:'PATCH',body:JSON.stringify({type,next:Number(next)})});await fetchSet('counters');success('Next serial updated.')}catch(e){safe(e.message)}}
  
- if(!authReady)return <div style={{padding:45}}>Checking secure access…</div>;
+ if(!authReady)return <div className="portal-shell"><aside className="portal-sidebar" aria-hidden="true"><div className="sidebar-top"><Brand/></div><div className="portal-skeleton-menu"/></aside><main className="portal-main"><header className="portal-top"><div className="portal-skeleton portal-skeleton-title"/></header><div className="portal-body"><div className="portal-skeleton portal-skeleton-heading"/><div className="portal-skeleton-grid">{[1,2,3,4].map(i=><div key={i} className="portal-skeleton portal-skeleton-card"/>)}</div><div className="portal-skeleton portal-skeleton-table"/></div></main></div>;
  if(!user)return <div style={{padding:45}}><p>{error||'Access denied.'}</p><a href="/login">Return to login</a></div>;
  const available=NAV.filter(n=>allowed(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&allowed('reports.read')));
  const headingAction={Bills:allowed('bills.write')?'New Bill':null,Challans:allowed('challans.write')?'New Challan':null,Companies:allowed('companies.write')?'New Company':null,Products:allowed('products.write')?'New Product':null,'Payments & AIT':allowed('payments.write')?'Post Payment':null,Documents:allowed('documents.write')?'Upload Document':null,'Staff & Access':null,Backups:allowed('backups.manage')?'Backup Now':null}[screen];
@@ -130,9 +223,9 @@ if(!allowed('reports.read')&&!allowed(({ 'Bill Entry':'billentry.read',Outstandi
  function actionButton(){if(!headingAction)return null;if(screen==='Backups')return <Action primary disabled={busy} onClick={createBackup}>{busy?'Saving…':headingAction}</Action>;const type={'Bills':'bills','Challans':'challans','Companies':'companies','Products':'products','Payments & AIT':'payments',Documents:'documents','Staff & Access':'staff'}[screen];return <Action primary onClick={()=>act(type)}>{headingAction} +</Action>}
  return <div className="portal-shell">
  <aside className={'portal-sidebar'+(sidebar?' open':'')}><div className="sidebar-top"><Brand/></div><div style={{paddingBottom:12}}>{available.map((n,i)=>{
- const label=SEP[n[0]];const show=label!==sectionLast&&(!i||label!==SEP[available[i-1][0]]);
+ const label=SEP[n[0]];const show=i===0||label!==SEP[available[i-1][0]];
  return <div key={n[0]}>{show&&<div className="sidebar-label">{label}</div>}<div className="sidebar-menu"><button className={screen===n[0]?'active':''} onClick={()=>navTo(n[0])}><Icon name={n[2]} size={16}/>{n[0]}</button></div></div>})}</div><div className="sidebar-bottom"><p>PRIVATE WORKSPACE</p><p>Secured by Firebase Auth & server RBAC</p></div></aside>
- <main className="portal-main"><header className="portal-top"><div className="breadcrumb"><button className="mobile-trigger" onClick={()=>setSidebar(!sidebar)} aria-label="Menu"><Icon name="menu"/></button> Workspace / <strong style={{color:'#344f3c'}}>{screen}</strong></div><div className="user-menu"><span>{user.name||user.email} · {user.role}</span><button onClick={async()=>{await signOut(firebaseClient().auth);window.location.replace('/login')}}>Sign out</button></div></header>
+ <main className="portal-main"><header className="portal-top"><div className="breadcrumb"><button className="mobile-trigger" onClick={()=>setSidebar(!sidebar)} aria-label="Menu"><Icon name="menu"/></button> Workspace / <strong style={{color:'#344f3c'}}>{screen}</strong></div><div className="user-menu"><span>{user.name||user.email} · {user.role}</span><button onClick={logoutPortal}>Sign out</button></div></header>
  <div className="portal-body">{screen!=='Staff & Access'&&<div className="page-heading"><div><h1>{screen}</h1><p>{headingDesc}</p></div>{actionButton()}</div>}
  {error&&<div className="error-message" role="alert">{error} <button onClick={()=>setError('')} style={{float:'right',border:0,background:'transparent'}}>×</button></div>}
  {notice&&<div className="notice-message">{notice} <button onClick={()=>setNotice('')} style={{float:'right',border:0,background:'transparent'}}>×</button></div>}
