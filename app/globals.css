@@ -45,7 +45,7 @@
  .challan-company h1{font-size:26px}
  .challan-signatures{margin-top:20mm}
  .challan-product-row{break-inside:avoid}
- @page{size:A4;margin:13mm 14mm}
+ @page{size:A4 portrait;margin:13mm}
 }
 /* One continuous handwritten/received-stamp area, like the supplied form. */
 .challan-table tbody tr.challan-product-row:last-of-type td{border-bottom:0}
@@ -110,7 +110,7 @@
  .challan-acceptance,.challan-signatures,.challan-stamp-space{break-inside:avoid}
  .challan-signatures{margin-top:13mm}
 }
-@page delivery-challan{size:letter;margin:17mm 17mm 15mm}
+@page delivery-challan{size:A4 portrait;margin:13mm}
 @media print{
  .challan-paper{page:delivery-challan}
  .challan-table .challan-stamp-space td{height:12mm}
@@ -169,3 +169,39 @@
 
 .bill-layout input[aria-invalid="true"],.challan-edit input[aria-invalid="true"]{border:1px solid #b32128;background:#fff2f2}
 .serial-field-error{color:#a41f26;font-size:12px;margin:4px 0}
+
+/* The same dimensions are used to measure the document before opening the print dialog. */
+.document-print-container{overflow-x:auto}
+.invoice-paper.bill-layout.document-print,.challan-paper.document-print{
+ box-sizing:border-box;
+ width:184mm;
+ max-width:none;
+ min-height:0;
+ margin:0 auto;
+ border:0;
+ box-shadow:none;
+ color:#171717;
+ font:11px/1.28 Arial,Helvetica,sans-serif;
+}
+.invoice-paper.bill-layout.document-print{padding:20mm 0 2mm}
+.challan-paper.document-print{padding:6mm 0 2mm}
+.document-print .bill-layout-meta{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-bottom:3mm}
+.document-print .bill-layout-table,.document-print .challan-table{font-size:11px}
+.document-print .bill-layout-table th,.document-print .bill-layout-table td{padding:1.3mm}
+.document-print .challan-letterhead{grid-template-columns:17mm minmax(0,1fr) 17mm;min-height:22mm}
+.document-print .challan-logo{width:17mm;height:15mm}
+.document-print .challan-company h1{font-size:25px}
+.document-print .challan-company p,.document-print .challan-left-meta,.document-print .challan-right-meta,.document-print .challan-customer,.document-print .challan-vat-reference{font-size:11px}
+.document-print .challan-heading{margin:3mm 0 3mm}
+.document-print .challan-title{font-size:18px;padding:4px 12px}
+.document-print .challan-customer>div{grid-template-columns:minmax(110px,22%) minmax(0,1fr)}
+.document-print .challan-table .challan-product-row td{padding:1.4mm 1.8mm}
+.document-print .challan-product-extra,.document-print .challan-batch{margin-top:1mm;overflow-wrap:anywhere}
+.document-print .challan-table .challan-stamp-space td{height:5mm}
+.document-print .challan-acceptance{margin-top:3mm}
+.document-print .bill-layout-signatures,.document-print .challan-signatures{margin:18mm 0 0;break-inside:avoid}
+.document-print .bill-layout-signatures span,.document-print .challan-signatures>div{min-width:33mm}
+@media print{
+ .document-print-container{display:contents}
+ .document-print{zoom:var(--document-print-scale,1);break-inside:avoid}
+}

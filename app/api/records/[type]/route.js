@@ -1,3 +1,4 @@
+import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';
 import {firstFreeSerial,serialQuery} from '@/lib/document-serial.mjs';
 import {createHash} from 'node:crypto';
 import {limitMutation} from '@/lib/rate-limit';
@@ -76,7 +77,7 @@ export async function GET(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function POST(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-create-'+type);const input=await body(req);const data=sanitize(type,input);
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-create-'+type);const input=await body(req);if(['bills','challans'].includes(type))must(Array.isArray(input.items)&&input.items.length<=MAX_DOCUMENT_PRODUCTS,'Use at most '+MAX_DOCUMENT_PRODUCTS+' products per document.');const data=sanitize(type,input);
   if(data.companyId)await companyExists(data.companyId);
   if(type==='settings'){await db().collection(type).doc('main').set({...data,updatedAt:now(),updatedBy:user.uid},{merge:true});return json({ok:true})}
   const col=db().collection(type);const audit=db().collection('audit');let output;
@@ -144,6 +145,10 @@ export async function PATCH(req,{params}){
     if(previous.status==='cancelled')throw new HttpError(409,'Already cancelled');
     tx.update(ref,{status:'cancelled',cancelledAt:at,cancelledBy:user.uid});
    }else{
+    if(['bills','challans'].includes(type)){
+     const limit=Math.max(MAX_DOCUMENT_PRODUCTS,previous.items?.length??0);
+     must(Array.isArray(input.items)&&input.items.length<=limit,'Use at most '+limit+' products per document.');
+    }
     const updated=sanitize(type,type==='bills'&&!input.postingDate?{...input,postingDate:previous.postingDate}:input);
     if(updated.companyId&&updated.companyId!==previous.companyId){
      const company=await tx.get(firestore.collection('companies').doc(updated.companyId));

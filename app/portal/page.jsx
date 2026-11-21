@@ -8,6 +8,7 @@ import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
 import {billDateText,parseBillDate} from '@/lib/bill-date.mjs';
 import {calculateBill,closingBalance,takaInWords} from '@/lib/accounting.mjs';
+import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
 import {BillPrint,BillTable,ChallanDocument} from './document-layout';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
@@ -168,6 +169,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   if(isBill&&selectedChallan){payload.challanNo=selectedChallan.challanNo;payload.challanDate=selectedChallan.date}
   if(existingSerial){setSaveError(serialMessage);return}
   if(duplicate){
+   if(form.items.length>MAX_DOCUMENT_PRODUCTS){setSaveError('Use at most '+MAX_DOCUMENT_PRODUCTS+' products per document.');return}
    const number=Number(serialValue);
    if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(number)||number<1){setSaveError('Enter a valid bill number.');return}
    if(!company||!billCalc){setSaveError('Select a company and enter valid products before printing.');return}
@@ -193,7 +195,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  <div className={isBill?'document-entry-toolbar bill-entry-toolbar':'document-entry-toolbar'}>
   <div className="bill-row-actions">
    {serialError&&!editing&&<button type="button" className="secondary-action" onClick={()=>setSerialAttempt(attempt=>attempt+1)}>Retry next number</button>}
-   <button type="button" className="secondary-action" disabled={form.items.length>=(isBill?10:40)} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button>
+   <button type="button" className="secondary-action" disabled={form.items.length>=MAX_DOCUMENT_PRODUCTS} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button>
    <button type="button" className="secondary-action" aria-expanded={referencesOpen} aria-controls="document-references" onClick={()=>setReferencesOpen(open=>!open)}>{isBill?'Bill references':'PO reference'}</button>
    {isBill&&<button type="button" className="secondary-action" disabled={form.items.length<=1} onClick={()=>setForm(f=>({...f,items:f.items.slice(0,-1)}))}>Remove last product</button>}
   </div>
@@ -417,11 +419,8 @@ export default function Portal(){
   const finish=()=>{setPrintModel(null);setPrinting(false)};
   window.addEventListener('afterprint',finish,{once:true});
   async function openPrintDialog(){
-   const images=Array.from(printRef.current?.querySelectorAll('img')??[]);
-   await Promise.allSettled([document.fonts?.ready,...images.map(image=>image.decode())]);
-   if(!active)return;
-   try{window.print()}
-   catch(error){finish();safe(error.message)}
+   try{await printA4Document(printRef.current?.querySelector('.document-print'),()=>active)}
+   catch(error){if(active){finish();safe(error.message)}}
   }
   void openPrintDialog();
   return()=>{active=false;window.removeEventListener('afterprint',finish)};
