@@ -71,5 +71,5 @@
 .portal-direct-print{position:fixed;left:-10000px;top:0;width:184mm;pointer-events:none}
 @media print{
  body:has(.portal-direct-print) .portal-shell{display:none!important}
- .portal-direct-print{display:contents}
+ .portal-direct-print{position:static;width:auto;display:block}
 }
