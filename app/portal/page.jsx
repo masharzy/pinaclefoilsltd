@@ -7,7 +7,7 @@ import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
 import {billDateText,parseBillDate} from '@/lib/bill-date.mjs';
 import {calculateBill,closingBalance,takaInWords} from '@/lib/accounting.mjs';
-import {BillTable,ChallanDocument} from './document-layout';
+import {BillPrint,BillTable,ChallanDocument} from './document-layout';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
 const NAV=[
@@ -202,6 +202,9 @@ export default function Portal(){
  const [cache,setCache]=useState({}),[reportData,setReportData]=useState({}),[year,setYear]=useState(new Date().getFullYear()),[month,setMonth]=useState(new Date().getMonth()+1),[companyId,setCompanyId]=useState('');
  const [selectedOutstanding,setSelectedOutstanding]=useState('');
  const [modal,setModal]=useState(''),[editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[counters,setCounters]=useState({bills:null,challans:null});
+ const printRef=useRef(null);
+ const [printModel,setPrintModel]=useState(null);
+ const [printing,setPrinting]=useState(false);
  const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
  const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
  const items=n=>cache[n]?.items||[];
@@ -329,6 +332,26 @@ export default function Portal(){
   document.addEventListener('visibilitychange',update);
   return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',update)};
  },[viewKey,modal,busy]);
+ async function printDocument(type,id){
+  setPrinting(true);
+  try{setPrintModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
+  catch(error){setPrinting(false);safe(error.message)}
+ }
+ useEffect(()=>{
+  if(!printModel)return;
+  let active=true;
+  const finish=()=>{setPrintModel(null);setPrinting(false)};
+  window.addEventListener('afterprint',finish,{once:true});
+  async function openPrintDialog(){
+   const images=Array.from(printRef.current?.querySelectorAll('img')??[]);
+   await Promise.allSettled([document.fonts?.ready,...images.map(image=>image.decode())]);
+   if(!active)return;
+   try{window.print()}
+   catch(error){finish();safe(error.message)}
+  }
+  void openPrintDialog();
+  return()=>{active=false;window.removeEventListener('afterprint',finish)};
+ },[printModel]);
  function navTo(name){setScreen(name);try{window.sessionStorage.setItem(SCREEN_CACHE_KEY,name)}catch{}setSidebar(false);setError('');setNotice('');setQuery('');setEditing(null);setModal('')}
  async function logoutPortal(){
   try{await fetch('/api/session',{method:'DELETE',credentials:'same-origin',headers:{'X-PF-Request':'1'}})}catch{}
@@ -361,7 +384,7 @@ export default function Portal(){
  const nowMonth=today().slice(0,7),monthlyBills=latestBills.filter(b=>b.postingDate?.startsWith(nowMonth));
  const filterRows=rows=>rows.filter(x=>!query||JSON.stringify(x).toLowerCase().includes(query.toLowerCase()));
  function actionButton(){if(!headingAction)return null;if(screen==='Backups')return <Action primary disabled={busy} onClick={createBackup}>{busy?'Saving…':headingAction}</Action>;const type={'Bills':'bills','Challans':'challans','Companies':'companies','Products':'products','Payments & AIT':'payments',Documents:'documents','Staff & Access':'staff'}[screen];return <Action primary onClick={()=>act(type)}>{headingAction} +</Action>}
- return <div className="portal-shell">
+ return <><div className="portal-shell">
  <aside className={'portal-sidebar'+(sidebar?' open':'')}><div className="sidebar-top"><Brand/></div><div style={{paddingBottom:12}}>{available.map((n,i)=>{
  const label=SEP[n[0]];const show=i===0||label!==SEP[available[i-1][0]];
  return <div key={n[0]}>{show&&<div className="sidebar-label">{label}</div>}<div className="sidebar-menu"><button className={screen===n[0]?'active':''} onClick={()=>navTo(n[0])}><Icon name={n[2]} size={16}/>{n[0]}</button></div></div>})}</div><div className="sidebar-bottom"><p>PRIVATE WORKSPACE</p><p>Secured by Firebase Auth & server RBAC</p></div></aside>
@@ -382,8 +405,8 @@ export default function Portal(){
   <div className="panel-grid"><div className="panel"><h3>Recent bills</h3><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'POSTING DATE',key:'postingDate'},{name:'TOTAL',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>}]} rows={bills.slice(0,8)}/></div><div className="panel"><h3>Operations</h3><div style={{display:'grid',gap:10}}>{[['Bills','Create or post a bill'],['Challans','Document a delivery'],['Outstanding','Review monthly dues'],['Company Ledger','Review annual balances']].filter(x=>available.some(n=>n[0]===x[0])).map(x=><button key={x[0]} className="secondary-action" style={{textAlign:'left',padding:14,display:'flex',justifyContent:'space-between'}} onClick={()=>navTo(x[0])}><span><strong style={{display:'block'}}>{x[0]}</strong><small>{x[1]}</small></span><Icon name="arrow" size={16}/></button>)}</div></div></div>
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
- {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id,'_blank')}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills)}/></div>}
- {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('challans.write')&&<Action onClick={()=>act('challans',r)}>Edit</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id+'?type=challans','_blank')}>Print</Action></div>}]} rows={filterRows(challans)}/></div>}
+ {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action disabled={printing} onClick={()=>printDocument('bills',r.id)}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills)}/></div>}
+ {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('challans.write')&&<Action onClick={()=>act('challans',r)}>Edit</Action>}<Action disabled={printing} onClick={()=>printDocument('challans',r.id)}>Print</Action></div>}]} rows={filterRows(challans)}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
  {screen==='Payments & AIT'&&<div className="data-card"><div className="toolbar"><input placeholder="Search payment" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'REFERENCE',key:'reference'},{name:'CHEQUE',render:r=>fmt(r.chequePaisa),num:true},{name:'AIT',render:r=>fmt(r.aitPaisa),num:true},{name:'REJECT',render:r=>fmt(r.rejectPaisa),num:true},{name:'CYLINDER',render:r=>fmt(r.cylinderPaisa),num:true}]} rows={filterRows(payments)}/></div>}
@@ -411,4 +434,8 @@ export default function Portal(){
  
  {modal==='documents'?<DocumentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('documents')} fail={safe}/>:null}
  </div>
+ {printModel&&<div className="portal-direct-print" ref={printRef} aria-hidden="true">
+  {printModel.type==='challans'?<ChallanDocument {...printModel}/>:<BillPrint {...printModel}/>}
+ </div>}
+ </>
 }

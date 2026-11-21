@@ -1,3 +1,5 @@
+import {billDateText} from '@/lib/bill-date.mjs';
+import {takaInWords} from '@/lib/accounting.mjs';
 import {COMPANY} from '@/lib/company';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
 
@@ -65,4 +67,29 @@ export function ChallanDocument({record:r,company:c,settings:s={},fields}){
   <div className="challan-acceptance">Received the above materials in good condition.</div>
   <div className="challan-signatures"><div><span>Received by</span></div><div><span>Authorized Signature</span></div></div>
  </article>
+}
+
+export function BillPrint({record:r,company:c}){
+ const rows=r.items||[];
+ const field=(label,value)=><div className="bill-layout-field"><span>{label}:</span><div className="bill-address">{value||''}</div></div>;
+ return <article className="invoice-paper bill-layout">
+  <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
+  <div className="bill-layout-meta"><div>
+   {field('D. Challan No.',r.challanNo)}
+   {field('Challan Date',billDateText(r.challanDate))}
+   {field('Order No.',r.orderNo)}
+   {field('Order Date',billDateText(r.orderDate))}
+   {String(r.vendorCode??'').trim()&&field('Vendor Code',r.vendorCode)}
+  </div><div>
+   {field('Bill No.',r.billNo)}
+   {field('Bill Date',billDateText(r.billDate))}
+   {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
+   {String(r.grnDate??'').trim()&&field('GR Date',billDateText(r.grnDate))}
+  </div></div>
+  {field('MR / MRS / MESSRS',<strong>{c?.name}</strong>)}
+  {field('Address',c?.address)}
+  <BillTable items={rows} vatPercent={r.vatPercent??15} calculation={r}/>
+  {field('Taka in words',takaInWords(r.totalPaisa))}
+  <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
+ </article>;
 }

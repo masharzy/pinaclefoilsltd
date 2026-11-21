@@ -67,3 +67,9 @@
 .portal-data-loading{color:#45576a;font-size:13px}
 .portal-data-loading .portal-skeleton-table{margin-top:10px}
 @media(max-width:560px){.portal-refresh-actions{margin-left:0}}
+
+.portal-direct-print{position:fixed;left:-10000px;top:0;width:816px;pointer-events:none}
+@media print{
+ body:has(.portal-direct-print) .portal-shell{display:none!important}
+ .portal-direct-print{display:contents}
+}
