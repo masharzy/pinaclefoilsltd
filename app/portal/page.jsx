@@ -91,6 +91,10 @@ function BillDateInput({label,value,onChange,readOnly}){
    setDraft(next);
    onChange(iso);
   }}/>
+  {!readOnly&&<button type="button" aria-label={'Type '+label} title="Type date" className="secondary-action" style={{flexShrink:0,padding:'0 6px'}} onClick={()=>{
+   textInput.current?.focus();
+   textInput.current?.select();
+  }}>Type</button>}
   {!readOnly&&<span className="bill-date-calendar">
    <CalendarDays size={16} aria-hidden="true"/>
    <input ref={calendarInput} type="date" aria-label={'Choose '+label+' from calendar'} value={parseBillDate(draft)}
