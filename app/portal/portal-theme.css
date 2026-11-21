@@ -83,3 +83,5 @@
 .bill-calendar-popup button:hover,.bill-calendar-popup button:focus-visible{background:#e8edf7}
 .bill-calendar-popup button[aria-pressed="true"]{background:#1f3fbf;color:#fff}
 @media print{.bill-calendar-popup{display:none}}
+
+.bill-calendar-heading{gap:4px}.bill-calendar-heading select{width:auto;min-width:0;padding:3px;background:white;border:1px solid #aebcca;color:inherit;font:inherit}

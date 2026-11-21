@@ -5,7 +5,7 @@ import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredS
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
-import {billDateText,parseBillDate} from '@/lib/bill-date.mjs';
+import {billDateText,parseBillDate,formatBillDateDraft} from '@/lib/bill-date.mjs';
 import {normalizeBillNumber} from '@/lib/document-serial.mjs';
 import {calculateBill,closingBalance,takaInWords,isAccountedBill} from '@/lib/accounting.mjs';
 import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
@@ -78,6 +78,9 @@ function BillDateInput({label,value,onChange,readOnly,required}){
  const [month,setMonth]=useState(()=>monthOf(parseBillDate(billDateText(value))||today()));
  const input=useRef(null);
  const year=Math.floor(month/12),index=month%12;
+ const typedDay=Number(draft.split('-')[0]);
+ const years=Array.from({length:201},(_,i)=>1900+i);
+ if(!years.includes(year))years.push(year);
  const first=new Date(0);
  first.setUTCFullYear(year,index,1);
  const end=new Date(first);
@@ -87,6 +90,10 @@ function BillDateInput({label,value,onChange,readOnly,required}){
   input.current.setCustomValidity(text&&!iso?'Enter a valid date in DD - MM - YYYY format.':'');
   setDraft(text);
   if(iso)setMonth(monthOf(iso));
+  else{
+   const part=text.split('-')[1]?.trim();
+   if(part?.length===2&&Number(part)>=1&&Number(part)<=12)setMonth(year*12+Number(part)-1);
+  }
   onChange(iso);
  }
  return <div className="bill-date-control" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false)}}
@@ -94,15 +101,18 @@ function BillDateInput({label,value,onChange,readOnly,required}){
   <input ref={input} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly} required={required}
    value={readOnly?billDateText(value):draft} onFocus={()=>setOpen(!readOnly)} onClick={()=>setOpen(!readOnly)}
    onChange={event=>{
-    const text=event.target.value;
-    const digits=text.replace(/\D/g,'').slice(0,8);
-    update(/^\d{4}-\d{2}-\d{2}$/.test(text)?billDateText(text):[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join(' - '));
+    update(formatBillDateDraft(event.target.value,event.nativeEvent.inputType?.startsWith('delete')));
     setOpen(true);
    }}/>
-  {open&&!readOnly&&<div className="bill-calendar-popup" role="group" aria-label={label+' calendar'} onMouseDown={event=>event.preventDefault()}>
+  {open&&!readOnly&&<div className="bill-calendar-popup" role="group" aria-label={label+' calendar'}>
    <div className="bill-calendar-heading">
     <button type="button" aria-label="Previous month" disabled={month<=12} onClick={()=>setMonth(month-1)}>‹</button>
-    <strong aria-live="polite">{first.toLocaleDateString('en',{month:'long',year:'numeric',timeZone:'UTC'})}</strong>
+    <select aria-label="Calendar month" value={index} onChange={e=>setMonth(year*12+Number(e.target.value))}>
+     {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((name,i)=><option key={name} value={i}>{name}</option>)}
+    </select>
+    <select aria-label="Calendar year" value={year} onChange={e=>setMonth(Number(e.target.value)*12+index)}>
+     {years.map(y=><option key={y} value={y}>{y}</option>)}
+    </select>
     <button type="button" aria-label="Next month" disabled={month>=119999} onClick={()=>setMonth(month+1)}>›</button>
    </div>
    <div className="bill-calendar-grid">
@@ -110,7 +120,7 @@ function BillDateInput({label,value,onChange,readOnly,required}){
     {Array.from({length:first.getUTCDay()},(_,i)=><span key={'blank'+i}/>)}
     {Array.from({length:end.getUTCDate()},(_,i)=>{
      const iso=[String(year).padStart(4,'0'),String(index+1).padStart(2,'0'),String(i+1).padStart(2,'0')].join('-');
-     return <button type="button" key={iso} aria-label={billDateText(iso)} aria-pressed={parseBillDate(draft)===iso}
+     return <button type="button" key={iso} aria-label={billDateText(iso)} aria-pressed={typedDay===i+1}
       onClick={()=>{update(billDateText(iso));input.current.focus();setOpen(false)}}>{i+1}</button>;
     })}
    </div>
