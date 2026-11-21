@@ -75,6 +75,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',notes:''});
  const [busy,setBusy]=useState(false);
  const [saveError,setSaveError]=useState('');
+ const [referencesOpen,setReferencesOpen]=useState(false);
  const change=(name,v)=>setForm(f=>({...f,[name]:v}));
  const rowChange=(i,k,v)=>setForm(f=>({...f,items:f.items.map((r,j)=>i===j?{...r,[k]:v}:r)}));
  const selectedChallan=challans.find(c=>c.id===form.challanId&&c.companyId===form.companyId);
@@ -89,6 +90,25 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   onDone();onClose();
  }catch(err){setSaveError(err.message)}finally{setBusy(false)}}
  return <Dialog title={isBill?(editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy} error={saveError} documentForm>
+ <div className="document-entry-toolbar">
+  <div className="bill-row-actions">
+   <button type="button" className="secondary-action" disabled={form.items.length>=(isBill?10:40)} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button>
+   <button type="button" className="secondary-action" aria-expanded={referencesOpen} aria-controls="document-references" onClick={()=>setReferencesOpen(open=>!open)}>{isBill?'References and VAT':'PO reference'}</button>
+   {isBill&&<button type="button" className="secondary-action" disabled={form.items.length<=1} onClick={()=>setForm(f=>({...f,items:f.items.slice(0,-1)}))}>Remove last product</button>}
+  </div>
+  <div id="document-references" className="bill-options" hidden={!referencesOpen}>
+   {isBill?(<div className="form-grid">
+    <Select label="LINKED CHALLAN" items={challans.filter(c=>c.companyId===form.companyId)} value={form.challanId} onChange={v=>change('challanId',v)} blank="No linked challan"/>
+    <Input label="VAT %" type="number" step="any" value={form.vatPercent} onChange={v=>change('vatPercent',v)}/>
+    <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
+    <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
+    {form.items.map((item,i)=><Input key={i} label={'WASTAGE KG · ITEM '+(i+1)} type="number" step="any" value={item.wastageKg} onChange={v=>rowChange(i,'wastageKg',v)}/>)}
+   </div>):(<div className="form-grid">
+   <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
+   <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
+  </div>)}
+  </div>
+ </div>
  {isBill?<div className="bill-layout">
   <h3>Bills Format</h3>
   <div className="bill-layout-meta">
@@ -116,16 +136,6 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   </>}/></div>
   <div className="bill-layout-field"><span>Taka in words</span><output className="bill-address" aria-label="Taka in words">{takaInWords(billCalc?.totalPaisa)}</output></div>
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
-  <div className="bill-row-actions"><button type="button" className="secondary-action" disabled={form.items.length>=10} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button><button type="button" className="secondary-action" disabled={form.items.length<=1} onClick={()=>setForm(f=>({...f,items:f.items.slice(0,-1)}))}>Remove last product</button></div>
-  <details className="bill-options"><summary>References and VAT</summary>
-   <div className="form-grid">
-    <Select label="LINKED CHALLAN" items={challans.filter(c=>c.companyId===form.companyId)} value={form.challanId} onChange={v=>change('challanId',v)} blank="No linked challan"/>
-    <Input label="VAT %" type="number" step="any" value={form.vatPercent} onChange={v=>change('vatPercent',v)}/>
-    <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
-    <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
-    {form.items.map((item,i)=><Input key={i} label={'WASTAGE KG · ITEM '+(i+1)} type="number" step="any" value={item.wastageKg} onChange={v=>rowChange(i,'wastageKg',v)}/>)}
-   </div>
-  </details>
  </div>:<>
   <datalist id="challan-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
   <ChallanDocument record={form} company={company} settings={settings} fields={{
@@ -145,11 +155,6 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
     remove:form.items.length>1&&<button type="button" className="challan-remove-item" onClick={()=>setForm(f=>({...f,items:f.items.filter((_,j)=>i!==j)}))} aria-label={'Remove product '+(i+1)}>×</button>
    })
   }}/>
-  <div className="bill-row-actions"><button type="button" className="secondary-action" disabled={form.items.length>=40} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button></div>
-  <details className="bill-options"><summary>PO reference</summary><div className="form-grid">
-   <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
-   <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
-  </div></details>
  </>}
  </Dialog>
 }
