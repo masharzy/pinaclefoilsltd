@@ -68,12 +68,20 @@ export async function POST(req,{params}){
   if(type==='bills'||type==='challans'){
    output=await db().runTransaction(async(tx)=>{
     const counter=db().collection('_counters').doc(type);const cs=await tx.get(counter);
-    if(!cs.exists)throw new HttpError(409,'Next '+(type==='bills'?'bill':'challan')+' number is missing. Set it in Settings → Serial numbering using the paper register.');
-    const current=Number(cs.data()?.next);
-    if(!Number.isSafeInteger(current)||current<1)throw new HttpError(400,'Invalid next number');
-    if(type==='bills'&&input.expectedSerial!=null&&input.expectedSerial!==current)throw new HttpError(409,'The next bill number changed. Review the new number and save again.');
-    const id=col.doc();const serial=String(current);
-    tx.set(counter,{next:current+1});tx.create(id,{...data,[type==='bills'?'billNo':'challanNo']:serial,createdAt:now(),createdBy:user.uid});
+    const current=cs.exists?Number(cs.data()?.next):null;
+    const custom=input.requestedSerial;
+    if(current!==null&&(!Number.isSafeInteger(current)||current<1))throw new HttpError(409,'Invalid next number. Check Settings → Serial numbering.');
+    if(custom!=null&&(!Number.isSafeInteger(custom)||custom<1||custom>1e12))throw new HttpError(400,'Enter a valid serial number.');
+    if(input.expectedSerial!=null&&input.expectedSerial!==current)throw new HttpError(409,'The next serial number changed. Review the new number and save again.');
+    const assigned=custom??current;
+    if(assigned==null)throw new HttpError(409,'Enter a serial number to start the sequence.');
+    const serial=String(assigned);
+    const numberField=type==='bills'?'billNo':'challanNo';
+    const existing=await tx.get(col.where(numberField,'in',[serial,assigned]).limit(1));
+    if(!existing.empty)throw new HttpError(409,'Number '+serial+' is already in use. Enter another number.');
+    const id=col.doc();
+    tx.set(counter,{next:Math.max(current??1,assigned+1)},{merge:true});
+    tx.create(id,{...data,[numberField]:serial,createdAt:now(),createdBy:user.uid});
     tx.create(audit.doc(),{action:'create',type,recordId:id.id,at:now(),by:user.uid});
     return {id:id.id,serial};
    });

@@ -40,7 +40,7 @@ export function ChallanDocument({record:r,company:c,settings:s={},fields}){
   <div className="challan-heading">
    <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.</span>{fields?.orderNo??<b>{r.orderNo||r.poNo||''}</b>}</div><div className="challan-inline"><span>DATE:</span>{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
-   <div className="challan-right-meta"><div>CHALLAN NO: <b>{r.challanNo||(fields?"Assigned on save":"")}</b></div><div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
+   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{fields?.challanNo??<b>{r.challanNo}</b>}</div><div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
   </div>
   <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> {fields?.company??<strong>{c?.name||''}</strong>}</div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
   <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
