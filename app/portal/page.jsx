@@ -187,7 +187,6 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   onDone();onClose();
  }catch(err){
   setSaveError(err.message);
-  if(!editing&&!duplicate&&serialDraft!=null&&err.message.includes('already exists'))setSerialCheck({value:serialDraft,exists:true});
   if(!editing&&err.message.startsWith('The next serial number changed'))setSerialAttempt(attempt=>attempt+1);
  }finally{setBusy(false)}}
  return <Dialog title={isBill?(duplicate?'Duplicate Bill Print':editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy||referenceLoading} saveLabel={duplicate?'Print':'Save'} error={saveError} documentForm>
@@ -215,7 +214,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  </div>}
  {isBill?<div className="bill-layout" key={formVersion}>
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
-  {duplicate&&referenceBill&&<p>Reference Bill: {referenceBill}</p>
+  {duplicate&&referenceBill&&<p>Reference Bill: {referenceBill}</p>}
   <div className="bill-layout-meta">
    <div>
     <BillField label="D. Challan No." value={selectedChallan?.challanNo??form.challanNo} readOnly={!!selectedChallan} onChange={v=>change('challanNo',v)}/>
