@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signInWithRedirect,signOut} from 'firebase/auth';
 import {firebaseClient,api,setPersistence,browserLocalPersistence} from '@/lib/firebase-client';
-import {writeAccountSnapshot,clearAccountSnapshot} from '@/lib/portal-performance.mjs';
+import {writeAccountSnapshot,clearAccountSnapshot,readAccountSnapshot} from '@/lib/portal-performance.mjs';
 import '../pf-auth.css';
 export default function Login(){
  const router=useRouter();
@@ -15,6 +15,12 @@ export default function Login(){
      if(response.ok){const data=await response.json();if(active&&data.user){writeAccountSnapshot(window.sessionStorage,data.user);router.replace('/portal');return}}
    }catch{}
    if(active)setChecking(false);return
+  }
+  const prior=readAccountSnapshot(window.sessionStorage);
+  if(prior?.user?.uid===u.uid&&prior.user.active===true){
+    // Visual navigation only; the Portal still enforces server-side permissions.
+    router.replace('/portal');
+    return;
   }
   try{
    const result=await api('/me');

@@ -26,6 +26,7 @@ test('sign-in form is hidden while login session restores',()=>{
  const s=src('app/login/page.jsx');
  assert.ok(s.includes('if(checking)return'));
  assert.ok(s.includes("router.replace('/portal')"));
+ assert.ok(s.includes("prior?.user?.uid===u.uid"));
  assert.ok(!s.includes('Invitation-only workspace'));
 });
 test('CSP allows Next scripts without blanket unsafe-inline',()=>{
