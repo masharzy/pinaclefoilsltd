@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap');
+.portal-shell{background:#EDEFF1;color:#0D1117;font-family:'Bricolage Grotesque',system-ui,sans-serif;min-height:100vh}
+.portal-shell :is(button,input,select,textarea){font-family:inherit}
+.portal-shell :is(button,a,input,select,textarea):focus-visible{outline:2px solid #1F3FBF;outline-offset:2px}
+.portal-shell .portal-sidebar{background:#111922;border-right:1px solid #202c38;width:246px}
+.portal-shell .portal-main{margin-left:246px;width:calc(100% - 246px)}
+.portal-shell .sidebar-top{border-color:#34404c;padding:22px 20px}
+.portal-shell .sidebar-top a,.portal-shell .sidebar-top .brand{color:#f7f8fa}
+.portal-shell .sidebar-top .brand small{color:#b4bbc3}
+.portal-shell .sidebar-label{color:#96a3b1;letter-spacing:.13em;font-size:10px;font-weight:700;margin-top:22px}
+.portal-shell .sidebar-menu button{color:#d0d7df;border-radius:0;min-height:39px;font-size:13px;padding:10px 12px;font-weight:500}
+.portal-shell .sidebar-menu button svg{color:#a0aebb}
+.portal-shell .sidebar-menu button:hover:not(.active){background:#25303d;color:#fff}
+.portal-shell .sidebar-menu button.active{color:#fff;background:#1F3FBF;font-weight:700}
+.portal-shell .sidebar-bottom{border-color:#34404c}
+.portal-shell .sidebar-bottom p{color:#8d9cae}
+.portal-shell .portal-top{background:#f5f6f7;border-bottom:1px solid #c9ced4;height:67px;padding:0 30px}
+.portal-shell .portal-top .breadcrumb{color:#626d7a;font-size:13px}
+.portal-shell .portal-top .breadcrumb strong{color:#0D1117!important}
+.portal-shell .portal-top .user-menu{color:#505d6a;font-size:12px;font-weight:600}
+.portal-shell .portal-top button{border-radius:0;background:#fff;border:1px solid #c9ced4;color:#0D1117}
+.portal-shell .portal-body{padding:32px 30px;max-width:1530px}
+.portal-shell .page-heading{margin-bottom:24px}
+.portal-shell .page-heading h1{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:clamp(26px,2.7vw,40px);letter-spacing:-.045em;font-weight:800;color:#0D1117}
+.portal-shell .page-heading p{color:#677382;font-size:13px}
+.portal-shell .stat-card,.portal-shell .data-card,.portal-shell .panel{border:1px solid #d3d9e0;border-radius:0;background:#fdfdfd;box-shadow:none}
+.portal-shell .stat-card{padding:20px;min-height:133px}
+.portal-shell .stat-card .label,.portal-shell .stat-card span{color:#677382}
+.portal-shell .stat-card strong{color:#0D1117;font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(21px,2vw,30px);letter-spacing:-.04em}
+.portal-shell .data-card,.portal-shell .panel{padding:20px}
+.portal-shell .data-table th{background:#f0f2f4;color:#616c79;border-bottom:1px solid #d3d9e0;font-weight:700;padding:13px 11px;font-size:11px}
+.portal-shell .data-table td{border-bottom:1px solid #e4e8ed;color:#354350;padding:13px 11px}
+.portal-shell .data-table tbody tr:hover{background:#f4f6fa}
+.portal-shell .primary-action,.portal-shell .secondary-action,.portal-shell .danger-action{border-radius:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700}
+.portal-shell .primary-action{background:#0D1117;color:white;border:1px solid #0D1117}
+.portal-shell .primary-action:hover{background:#1F3FBF;border-color:#1F3FBF}
+.portal-shell .secondary-action{background:#fff;border-color:#c9ced4;color:#253144}
+.portal-shell .secondary-action:hover{border-color:#1F3FBF;color:#1F3FBF}
+.portal-shell .toolbar :is(input,select){border-radius:0;border-color:#c9ced4;background:#fff}
+.portal-shell .dialog-backdrop{background:rgba(13,17,23,.7)}
+.portal-shell .dialog{border:1px solid #a2aab5;border-radius:0;max-width:800px}
+.portal-shell .dialog-header,.portal-shell .dialog-footer{border-color:#d3d9e0}
+.portal-shell .dialog-header h2{font-family:'Bricolage Grotesque',sans-serif}
+.portal-shell .report-summary>div{background:#eef1f4;border-radius:0}
+.portal-shell .dashboard-footnote,.portal-shell .report-summary small{color:#657080}
+.portal-shell .report-summary strong{font-family:'Bricolage Grotesque',sans-serif}
+.portal-shell .pill{border-radius:0}
+.portal-shell .error-message{background:#ffefee;border:1px solid #e2beb9;color:#842f29}
+.portal-shell .notice-message{background:#e9f6ee;border:1px solid #b8dac8;color:#27634c}
+@media(max-width:900px){.portal-shell .portal-main{margin-left:0;width:100%}.portal-shell .portal-sidebar{width:min(280px,85vw);transform:translateX(-101%);box-shadow:15px 0 35px #0003}.portal-shell .portal-sidebar.open{transform:translateX(0)}.portal-shell .portal-top{padding:0 18px}.portal-shell .portal-body{padding:24px 17px}.portal-shell .overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.portal-shell .portal-top{gap:7px;height:60px}.portal-shell .portal-top .user-menu{gap:5px;min-width:0}.portal-shell .portal-top .user-menu span{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.portal-shell .page-heading{align-items:flex-start;flex-direction:column}.portal-shell .overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-shell .stat-card{padding:13px;min-height:105px}.portal-shell .stat-card strong{font-size:19px;word-break:break-word}.portal-shell .data-card,.portal-shell .panel{padding:14px}.portal-shell .portal-body{padding:16px 12px}.portal-shell .panel-grid{grid-template-columns:1fr}}
+@media print{.portal-shell .portal-sidebar,.portal-shell .portal-top{display:none!important}.portal-shell .portal-main{width:100%;margin:0}.portal-shell .portal-body{padding:0}}

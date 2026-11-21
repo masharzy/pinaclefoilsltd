@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {can,canReport,ROLE_PRESETS,PERMISSIONS,REPORT_ACCESS} from '../lib/permissions.js';
+test('owner accesses all menus',()=>{assert.ok(can({active:true,role:'owner'},'staff.manage'));assert.ok(canReport({active:true,role:'owner'},'companywise'))});
+test('custom staff cannot grant admin-only access',()=>{assert.ok(ROLE_PRESETS.staff.includes('challans.read'));assert.ok(ROLE_PRESETS.staff.includes('outstanding.read'));assert.ok(!ROLE_PRESETS.staff.includes('staff.manage'));assert.ok(!ROLE_PRESETS.staff.includes('backups.manage'));assert.ok(!ROLE_PRESETS.staff.includes('reports.read'))});
+test('reports can be granted individually',()=>{const s={active:true,role:'staff',permissions:['outstanding.read']};assert.equal(canReport(s,'outstanding'),true);assert.equal(canReport(s,'outstanding-detail'),true);assert.equal(canReport(s,'companywise'),false);assert.equal(canReport(s,'bill-entry'),false)});
+test('inactive users lose access',()=>{assert.equal(can({active:false,role:'owner'},'staff.manage'),false)});
+test('legacy report permission remains compatible',()=>{assert.equal(canReport({active:true,role:'accounts',permissions:['reports.read']},'companywise'),true)});
+test('report types all have a permission',()=>{assert.deepEqual(Object.keys(REPORT_ACCESS).sort(),['bill-entry','companywise','outstanding','outstanding-detail'].sort());assert.ok(PERMISSIONS.includes('staff.manage'))});

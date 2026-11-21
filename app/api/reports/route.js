@@ -1,13 +1,16 @@
 import {db} from '@/lib/firebase-admin';
 import {authorize,handle,json,HttpError} from '@/lib/security';
+import {canReport,REPORT_ACCESS} from '@/lib/permissions';
 import {ledgerForCompany,closingBalance} from '@/lib/accounting.mjs';
 export const runtime='nodejs';
 const list=async(name)=>{const snap=await db().collection(name).limit(2500).get(); if(snap.size===2500)throw new HttpError(409,`Report exceeds demo limit (${name}); add pagination/aggregations before production`);return snap.docs.map(x=>({id:x.id,...x.data()}))};
 export async function GET(req){
  try{
-  await authorize(req,'reports.read');
   const params=new URL(req.url).searchParams;
   const type=params.get('type')||'bill-entry';
+  if(!REPORT_ACCESS[type])throw new HttpError(404,'Unknown report');
+  const user=await authorize(req);
+  if(!canReport(user,type))throw new HttpError(403,'Insufficient permission for this report');
   const year=Number(params.get('year')||new Date().getFullYear());const month=Number(params.get('month')||new Date().getMonth()+1);
   if(!Number.isInteger(year)||year<2000||year>2100||!Number.isInteger(month)||month<1||month>12)throw new HttpError(400,'Invalid period');
   const prefix=`${year}-${String(month).padStart(2,'0')}`;

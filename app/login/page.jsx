@@ -7,7 +7,7 @@ import '../pf-auth.css';
 export default function Login(){
  const[checking,setChecking]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{let active=true;let unsubscribe=()=>{};try{const {auth}=firebaseClient();unsubscribe=onAuthStateChanged(auth,async u=>{if(!active)return;if(!u){setChecking(false);return}
-  try{await api('/me');if(active)window.location.replace('/admin')}
+  try{await api('/me');if(active)window.location.replace('/portal')}
   catch(e){await signOut(auth).catch(()=>{});if(active){setChecking(false);setBusy(false);setError(e.message==='Staff access not granted'?'This account has not been approved for staff access.':'Access denied: '+e.message)}}},e=>{if(active){setError(e.message);setChecking(false)}})}
  catch(e){setError(e.message);setChecking(false)}return()=>{active=false;unsubscribe()}},[]);
  async function login(){setBusy(true);setError('');try{const{auth}=firebaseClient();const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await signInWithPopup(auth,p)}catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code)){await signInWithRedirect(auth,p);return}throw e}}
