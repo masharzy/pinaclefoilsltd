@@ -3,18 +3,20 @@
 import {createPrivateKey} from 'node:crypto';
 import {initializeApp,cert,deleteApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
+import {normalizePrivateKey} from '../lib/normalize-private-key.mjs';
 const {FIREBASE_PROJECT_ID:projectId,FIREBASE_CLIENT_EMAIL:clientEmail,FIREBASE_PRIVATE_KEY:rawKey}=process.env;
 if(!projectId&&!clientEmail&&!rawKey){
  console.log('[auth-preflight] Firebase server credential variables are absent; skipping local development check.');
  process.exit(0);
 }
 if(!projectId||!clientEmail||!rawKey)throw Error('[auth-preflight] Required server credentials are incomplete.');
-const privateKey=rawKey.replace(/\\n/g,'\n').trim();
+const privateKey=normalizePrivateKey(rawKey);
 try{
  createPrivateKey(privateKey);
  console.log('[auth-preflight] Private key PEM is valid.');
 }catch{
- throw Error('[auth-preflight] FIREBASE_PRIVATE_KEY is not a valid PEM. Paste the private_key VALUE from the Firebase service account JSON, without outer quotes, preserving its BEGIN/END lines.');
+ console.error('[auth-preflight] PEM markers present:',privateKey.includes('-----BEGIN PRIVATE KEY-----')&&privateKey.includes('-----END PRIVATE KEY-----')?'yes':'no');
+ throw Error('[auth-preflight] FIREBASE_PRIVATE_KEY invalid. Replace with the complete private_key VALUE from your Firebase JSON, including BEGIN/END lines.');
 }
 if(!/^[^\s@]+@[^\s@]+\.iam\.gserviceaccount\.com$/.test(clientEmail)){
  throw Error('[auth-preflight] FIREBASE_CLIENT_EMAIL must be the service account client_email, not your Gmail.');
