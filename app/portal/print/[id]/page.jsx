@@ -4,7 +4,7 @@ import {useParams} from 'next/navigation';
 import {onAuthStateChanged} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {challanDate as dateText} from '@/lib/challan-format.mjs';
-import {BillTable,ChallanPrint} from '../../document-layout';
+import {BillTable,ChallanDocument} from '../../document-layout';
 
 const small=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
 const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
@@ -39,5 +39,5 @@ export default function PrintPage(){
  useEffect(()=>{const type=new URLSearchParams(window.location.search).get('type')==='challans'?'challans':'bills';let active=true;try{const unsub=onAuthStateChanged(firebaseClient().auth,async user=>{if(!user){setError('Please sign in first.');return}try{const data=await api('/print/'+params.id+'?type='+type);if(active)setModel(data)}catch(e){if(active)setError(e.message)}});return()=>{active=false;unsub()}}catch(e){setError(e.message)}},[params.id]);
  if(error)return <p style={{padding:30}}>{error}</p>;
  if(!model)return <p style={{padding:30}}>Preparing document…</p>;
- return <><div className="invoice-actions"><button className="primary-action" onClick={()=>window.print()}>Print</button><button className="secondary-action" onClick={()=>window.close()}>Close</button></div>{model.type==='challans'?<ChallanPrint {...model}/>:<BillPrint {...model}/>}</>
+ return <><div className="invoice-actions"><button className="primary-action" onClick={()=>window.print()}>Print</button><button className="secondary-action" onClick={()=>window.close()}>Close</button></div>{model.type==='challans'?<ChallanDocument {...model}/>:<BillPrint {...model}/>}</>
 }

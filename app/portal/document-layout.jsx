@@ -21,13 +21,13 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
  </table>;
 }
 
-export function ChallanPrint({record:r,company:c,settings:s={},preview=false}){
+export function ChallanDocument({record:r,company:c,settings:s={},fields}){
  // The sample's letterhead is a fallback only until actual company identity is saved in Settings.
  const companyName=s.companyName||COMPANY.companyName;
  const tagline=s.tagline||COMPANY.tagline;
  const address=s.officeAddress||COMPANY.officeAddress;
  const phone=s.phone||COMPANY.phone;
- return <article className={preview?"challan-paper challan-preview":"challan-paper"}>
+ return <article className={fields?"challan-paper challan-edit":"challan-paper"}>
   <header className="challan-letterhead">
    <img src="/pinacle-logo.png" className="challan-logo" alt="Pinnacle Foils mark"/>
    <div className="challan-company">
@@ -36,22 +36,30 @@ export function ChallanPrint({record:r,company:c,settings:s={},preview=false}){
    </div>
   </header>
   <div className="challan-heading">
-   <div className="challan-left-meta"><div>ORDER NO. <b>{r.orderNo||r.poNo||''}</b></div><div>DATE: {dateText(r.orderDate||r.poDate)}</div></div>
+   <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.</span>{fields?.orderNo??<b>{r.orderNo||r.poNo||''}</b>}</div><div className="challan-inline"><span>DATE:</span>{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
-   <div className="challan-right-meta"><div>CHALLAN NO: <b>{r.challanNo||(preview?"Assigned on save":"")}</b></div><div>DATE: {dateText(r.date)}</div></div>
+   <div className="challan-right-meta"><div>CHALLAN NO: <b>{r.challanNo||(fields?"Assigned on save":"")}</b></div><div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
   </div>
-  <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> <strong>{c?.name||''}</strong></div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
-  <div className="challan-vat-reference">Vat Challan No: {r.vatChallanNo||''}</div>
+  <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> {fields?.company??<strong>{c?.name||''}</strong>}</div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
+  <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
   <table className="challan-table">
    <colgroup><col style={{width:'10%'}}/><col style={{width:'71%'}}/><col style={{width:'19%'}}/></colgroup>
    <thead><tr><th>SL NO.</th><th>PARTICULARS</th><th>QUANTITY</th></tr></thead>
-   <tbody>{(r.items||[]).map((item,i)=><tr className="challan-product-row" key={i}>
-    <td>{String(i+1).padStart(2,'0')}.</td>
-    <td className="challan-particulars"><div>{item.product}</div>
-     {(item.packingDetails||item.grossWeightKg!=null)&&<div className="challan-product-extra"><span>{item.packingDetails||''}</span>{item.grossWeightKg!=null&&<span>Gross Wt : {weight(item.grossWeightKg)}</span>}</div>}
-     {item.batchNo&&<div className="challan-batch">Batch No. {item.batchNo}</div>}
-    </td><td>{Number(item.quantityKg)>0?weight(item.quantityKg):""}</td>
-   </tr>)}
+   <tbody>{(r.items||[]).map((item,i)=>{
+    const controls=fields?.item(item,i);
+    return <tr className="challan-product-row" key={i}>
+     <td>{String(i+1).padStart(2,'0')}.{controls?.remove}</td>
+     <td className="challan-particulars">
+      <div>{controls?.particulars??item.product}</div>
+      {(controls||item.packingDetails||item.grossWeightKg!=null)&&<div className="challan-product-extra">
+       {controls?.packing??<span>{item.packingDetails&&(/^(box|packing)\b/i.test(item.packingDetails)?item.packingDetails:'Box : '+item.packingDetails)}</span>}
+       {controls?.gross??(item.grossWeightKg!=null&&<span>Gross Wt : {weight(item.grossWeightKg)}</span>)}
+      </div>}
+      {(controls||item.batchNo)&&<div className="challan-batch">{controls?.batch??('Batch No. '+item.batchNo)}</div>}
+     </td>
+     <td>{controls?.quantity??weight(item.quantityKg)}</td>
+    </tr>;
+   })}
    <tr className="challan-stamp-space" aria-label="Space reserved for customer's received stamp"><td></td><td></td><td></td></tr></tbody>
   </table>
   <div className="challan-acceptance">Received the above materials in good condition.</div>

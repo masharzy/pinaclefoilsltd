@@ -6,7 +6,7 @@ import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
 import {calculateBill,closingBalance} from '@/lib/accounting.mjs';
-import {BillTable,ChallanPrint} from './document-layout';
+import {BillTable,ChallanDocument} from './document-layout';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
 const NAV=[
@@ -81,7 +81,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,fail,
   <BillField label="Taka in words" value={form.amountWords} onChange={v=>change('amountWords',v)}/>
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
   <div className="bill-row-actions"><button type="button" className="secondary-action" disabled={form.items.length>=10} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button><button type="button" className="secondary-action" disabled={form.items.length<=1} onClick={()=>setForm(f=>({...f,items:f.items.slice(0,-1)}))}>Remove last product</button></div>
-  <details className="bill-options" open><summary>Posting and references</summary>
+  <details className="bill-options" onInvalidCapture={e=>{e.currentTarget.open=true}}><summary>Posting and references</summary>
    <div className="form-grid">
     <Input label="POSTING DATE (REPORT PERIOD)" type="date" value={form.postingDate} onChange={v=>change('postingDate',v)} required/>
     <Select label="LINKED CHALLAN" items={challans.filter(c=>c.companyId===form.companyId)} value={form.challanId} onChange={v=>change('challanId',v)} blank="No linked challan"/>
@@ -92,21 +92,29 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,fail,
    </div>
   </details>
  </div>:<>
- <div className="form-grid">
- <Select label="COMPANY" value={form.companyId} onChange={v=>change('companyId',v)} items={companies} wide/>
- <Input label="DELIVERY DATE" type="date" value={form.date} onChange={v=>change('date',v)} required/>
- <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/><Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
- <Input label="ORDER NUMBER" value={form.orderNo} onChange={v=>change('orderNo',v)}/><Input label="ORDER DATE" type="date" value={form.orderDate} onChange={v=>change('orderDate',v)}/>
- {!isBill&&<Input label="VAT CHALLAN NUMBER (OPTIONAL)" value={form.vatChallanNo} onChange={v=>change('vatChallanNo',v)} placeholder="e.g. 128"/>}
- </div><div style={{margin:'25px 0 12px',fontWeight:800,fontSize:13}}>Products / particulars</div>
- <datalist id="product-options">{products.map(p=><option key={p.id} value={p.name}/>)}</datalist>
- <div className="line-items">{form.items.map((item,i)=><div className="item-row challan-row" key={i}>
- <Field label="PRODUCT"><input list="product-options" value={item.product} onChange={e=>rowChange(i,'product',e.target.value)} placeholder="Product description" required/></Field>
- <Input label="NET KG" type="number" step="0.001" value={item.quantityKg} onChange={v=>rowChange(i,'quantityKg',v)} required/>
- <Input label="PACKING / REELS" value={item.packingDetails} onChange={v=>rowChange(i,'packingDetails',v)} placeholder="Box : 07 Reels"/><Input label="GROSS WEIGHT (KG)" type="number" step="0.001" value={item.grossWeightKg} onChange={v=>rowChange(i,'grossWeightKg',v)}/><Input label="BATCH NUMBER" value={item.batchNo} onChange={v=>rowChange(i,'batchNo',v)} placeholder="25/E/2026/01B"/>
- <button type="button" onClick={()=>setForm(f=>({...f,items:f.items.length===1?f.items:f.items.filter((_,j)=>i!==j)}))} aria-label="Remove item">×</button>
- </div>)}</div><button type="button" className="ghost-action" style={{marginTop:12}} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>+ Add another item</button>
- <details className="challan-preview-toggle" open><summary>Challan preview</summary><ChallanPrint record={form} company={company} settings={settings} preview/></details>
+  <datalist id="challan-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
+  <ChallanDocument record={form} company={company} settings={settings} fields={{
+   orderNo:<input aria-label="Order number" value={form.orderNo} onChange={e=>change('orderNo',e.target.value)}/>,
+   orderDate:<input aria-label="Order date" type="date" value={form.orderDate} onChange={e=>change('orderDate',e.target.value)}/>,
+   date:<input aria-label="Delivery date" type="date" required value={form.date} onChange={e=>change('date',e.target.value)}/>,
+   company:<select aria-label="Company" required value={form.companyId} onChange={e=>change('companyId',e.target.value)}>
+    <option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+   </select>,
+   vatChallanNo:<input aria-label="VAT challan number" value={form.vatChallanNo} onChange={e=>change('vatChallanNo',e.target.value)}/>,
+   item:(item,i)=>({
+    particulars:<input aria-label={'Particulars '+(i+1)} list="challan-products" required value={item.product} onChange={e=>rowChange(i,'product',e.target.value)}/>,
+    packing:<label className="challan-inline"><span>Box</span><input aria-label={'Packing / reels '+(i+1)} value={item.packingDetails} onChange={e=>rowChange(i,'packingDetails',e.target.value)}/></label>,
+    gross:<label className="challan-inline"><span>Gross Wt</span><input aria-label={'Gross weight '+(i+1)} type="number" min="0" step="0.001" value={item.grossWeightKg} onChange={e=>rowChange(i,'grossWeightKg',e.target.value)}/><span>kg</span></label>,
+    batch:<label className="challan-inline"><span>Batch No.</span><input aria-label={'Batch number '+(i+1)} value={item.batchNo} onChange={e=>rowChange(i,'batchNo',e.target.value)}/></label>,
+    quantity:<label className="challan-inline"><input aria-label={'Quantity '+(i+1)} type="number" min="0.001" step="0.001" required value={item.quantityKg} onChange={e=>rowChange(i,'quantityKg',e.target.value)}/><span>kg</span></label>,
+    remove:form.items.length>1&&<button type="button" className="challan-remove-item" onClick={()=>setForm(f=>({...f,items:f.items.filter((_,j)=>i!==j)}))} aria-label={'Remove product '+(i+1)}>×</button>
+   })
+  }}/>
+  <div className="bill-row-actions"><button type="button" className="secondary-action" disabled={form.items.length>=40} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button></div>
+  <details className="bill-options"><summary>PO reference</summary><div className="form-grid">
+   <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
+   <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
+  </div></details>
  </>}
  </Dialog>
 }

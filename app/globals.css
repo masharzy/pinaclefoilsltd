@@ -88,9 +88,8 @@
 .bill-layout-signatures{display:flex;justify-content:space-between;gap:20px;margin:64px 0 18px}
 .bill-layout-signatures span{min-width:125px;border-top:1px solid #555;padding-top:5px}
 .bill-row-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.bill-options summary,.challan-preview-toggle summary{cursor:pointer;font-weight:700;margin:12px 0}
+.bill-options summary{cursor:pointer;font-weight:700;margin:12px 0}
 .bill-options .field input,.bill-options .field select{min-height:30px;border:0;border-radius:0;border-bottom:1px dotted #585858;padding:4px;background:white}
-.challan-preview{box-shadow:none;margin-inline:auto}
 .challan-customer>div{display:grid;grid-template-columns:minmax(115px,22%) minmax(0,1fr);overflow-wrap:anywhere}
 .challan-customer span{width:auto}
 .challan-vat-reference{margin-right:14%}
@@ -114,3 +113,18 @@
 }
 @page delivery-challan{size:letter;margin:17mm 17mm 15mm}
 @media print{.challan-paper{page:delivery-challan}.challan-table .challan-stamp-space td{height:98mm}}
+.challan-edit{box-shadow:none;width:100%;margin:0 0 12px}
+.challan-edit input,.challan-edit select{box-sizing:border-box;display:block;width:100%;min-width:0;max-width:100%;border:0;border-bottom:1px dotted #585858;border-radius:0;padding:2px 3px;background:transparent;font:inherit;color:inherit}
+.challan-edit input:focus,.challan-edit select:focus{outline:none;border-bottom-color:#111;background:#f5f6f5}
+.challan-edit input[type=number]{appearance:textfield}
+.challan-edit input::-webkit-inner-spin-button,.challan-edit input::-webkit-outer-spin-button{appearance:none;margin:0}
+.challan-edit .challan-inline{display:flex;align-items:baseline;gap:4px;min-width:0}
+.challan-edit .challan-inline>span{flex:none}
+.challan-edit .challan-vat-reference{margin-left:auto;width:min(220px,75%)}
+.challan-edit .challan-remove-item{display:block;margin-top:5px;padding:0 5px;border:0;background:none;color:#9a3333;cursor:pointer}
+.challan-edit .challan-customer>div{align-items:baseline}
+@media(max-width:650px){
+ .challan-edit .challan-heading{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ .challan-edit .challan-product-extra{grid-template-columns:minmax(0,1fr)}
+ .challan-edit .challan-inline>span{font-size:.95em}
+}
