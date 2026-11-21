@@ -147,3 +147,5 @@
 .document-entry-toolbar button[aria-expanded="true"]{background:#edf2f6}
 
 @media print{.bill-layout-signatures{margin-top:28mm}}
+
+.bill-entry-toolbar .bill-options .field input,.bill-entry-toolbar .bill-options .field select{border-bottom:1px solid #cbd4d0}

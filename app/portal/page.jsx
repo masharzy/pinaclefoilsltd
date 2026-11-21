@@ -90,7 +90,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   onDone();onClose();
  }catch(err){setSaveError(err.message)}finally{setBusy(false)}}
  return <Dialog title={isBill?(editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy} error={saveError} documentForm>
- <div className="document-entry-toolbar">
+ <div className={isBill?'document-entry-toolbar bill-entry-toolbar':'document-entry-toolbar'}>
   <div className="bill-row-actions">
    <button type="button" className="secondary-action" disabled={form.items.length>=(isBill?10:40)} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button>
    <button type="button" className="secondary-action" aria-expanded={referencesOpen} aria-controls="document-references" onClick={()=>setReferencesOpen(open=>!open)}>{isBill?'Bill references':'PO reference'}</button>
