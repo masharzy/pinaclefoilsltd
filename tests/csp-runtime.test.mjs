@@ -6,7 +6,7 @@ test('strict CSP scripts receive request nonce from SSR root',()=>{
  const root=src('app/layout.jsx');const home=src('app/page.jsx');const csp=src('proxy.js');
  assert.match(root,/async function RootLayout/);assert.match(root,/await headers\(\)/);
  assert.match(home,/async function Home/);assert.match(home,/get\('x-nonce'\)/);
- assert.match(csp,/strict-dynamic/);assert.match(csp,/nonce-\$\{nonce\}/);
+ assert.match(csp,/script-src 'self'/);assert.doesNotMatch(csp,/strict-dynamic/);assert.match(csp,/nonce-\$\{nonce\}/);
 });
 test('Homepage foil scripts explicitly receive matching CSP nonce',()=>{
  const runtime=src('app/pinnacle-v8-runtime.jsx');

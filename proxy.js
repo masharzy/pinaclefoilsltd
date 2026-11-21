@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-// Per-request nonces for a stricter script CSP in Next.js 16.
+// Allow same-origin Next.js bundles on soft navigation; keep nonces for inline scripts.
 export function proxy(request){
  const nonce=Buffer.from(crypto.randomUUID()).toString('base64');
  const policy=[
@@ -8,7 +8,7 @@ export function proxy(request){
    "object-src 'none'",
    "frame-ancestors 'none'",
    "form-action 'self'",
-   `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com`,
+   `script-src 'self' 'nonce-${nonce}' https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com`,
    "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'",
    "font-src 'self' https://fonts.gstatic.com",
    "img-src 'self' data: https://www.google.com https://www.gstatic.com",
