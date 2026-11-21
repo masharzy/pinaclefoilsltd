@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pinnacle Foils Limited — Printed Aluminium Foil for Pharmaceutical Packaging</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#EDEFF1;--ink:#0D1117;--mut:#556070;--rule:#c9ced4;--spot:#1F3FBF;--f:'Bricolage Grotesque',system-ui,sans-serif;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.6 var(--f);overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--spot);outline-offset:3px}
+.w{max-width:1160px;margin:0 auto;padding:0 24px}
+h1,h2,h3{margin:0;line-height:1.06;letter-spacing:-.035em}
+h2{font-size:clamp(30px,4vw,46px);font-weight:800}
+h3{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+header{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:1px solid var(--rule);padding-top:env(safe-area-inset-top,0px)}
+.nav{display:flex;align-items:center;gap:26px;height:64px}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.04em;display:flex;align-items:center;gap:9px}
+.logo i{width:20px;height:20px;border-radius:50%;background:conic-gradient(#8f979f,#f6f7f8,#9aa1a8,#e9ebed,#8f979f);border:1.5px solid var(--ink);display:block;position:relative}
+.logo i::after{content:"";position:absolute;inset:6px;background:var(--ink);border-radius:50%}
+.menu{display:flex;gap:26px;margin-left:auto;font-size:14px;font-weight:500}
+.menu a{padding:4px 0;border-bottom:1.5px solid transparent;transition:border-color .2s}
+.menu a:hover{border-color:var(--spot)}
+.staff{font-size:13px;font-weight:600;border:1.5px solid var(--ink);padding:7px 13px;transition:background .2s,color .2s}
+.staff:hover{background:var(--ink);color:var(--paper)}
+.bt{display:none;margin-left:auto;background:none;border:1.5px solid var(--ink);width:40px;height:36px;cursor:pointer;color:var(--ink)}
+.btn{display:inline-block;padding:12px 20px;font-weight:600;font-size:14px;border:1.5px solid var(--ink);background:none;color:inherit;font-family:inherit;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+.btn.p{background:var(--ink);color:var(--paper)}
+.btn.p:hover{background:var(--spot);border-color:var(--spot)}
+.btn.s:hover{background:var(--ink);color:#fff}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.foil{background:repeating-linear-gradient(0deg,rgba(255,255,255,.14) 0 1px,rgba(0,0,0,.05) 1px 2px),linear-gradient(102deg,#a3aab1 0%,#f7f8f9 28%,#98a0a8 48%,#eef0f2 68%,#a7aeb5 100%)}
+/* hero: 3D foil */
+.hero{position:relative}
+.hs{position:relative;height:calc(100vh - 64px - env(safe-area-inset-top,0px));height:calc(100svh - 64px - env(safe-area-inset-top,0px));min-height:560px;overflow:hidden;background:radial-gradient(ellipse at 72% 40%,#26374f 0%,#121b28 52%,#0a0e14 100%);color:#EDEFF1}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+.hs::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;display:none}
+.hc{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding-top:8vh;padding-bottom:24px;pointer-events:none}
+.hc>*{pointer-events:auto}
+.hero h1{font-size:clamp(44px,7.2vw,100px);font-weight:800;letter-spacing:-.055em;line-height:.94;color:#F4F5F6}
+.hx h1,.hx p{text-shadow:0 1px 20px rgba(8,12,18,.55)}
+.hx p{margin:22px 0 28px;max-width:30ch;font-size:18px;color:#B9C2CE}
+.btn.lt{border-color:#EDEFF1;color:#EDEFF1}.btn.lt.p{background:#EDEFF1;color:#0D1117}.btn.lt:hover{background:var(--spot);border-color:var(--spot);color:#fff}
+.bf{width:min(100%,380px)}
+.bf label{display:block;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#8F9BAB;margin-bottom:4px}
+.bw{display:flex;align-items:center;gap:12px;position:relative}
+.bw::before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:#ffffff4d}
+.bw::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#5B78FF,#FF6A4F);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.bw:focus-within::after{transform:scaleX(1)}
+.bm{width:22px;height:22px;flex:none;color:#9AA6B6;transition:transform .6s cubic-bezier(.2,.7,.2,1),color .3s}
+.bw:focus-within .bm{color:#fff;transform:rotate(90deg)}
+#brand{flex:1;min-width:0;background:none;border:0;border-radius:0;outline:0;color:#F4F5F6;font:700 22px/1.2 var(--f);letter-spacing:-.02em;padding:10px 0;caret-color:#8FA4FF;-webkit-appearance:none;appearance:none}
+#brand::placeholder{color:#7D8998;font-weight:500;opacity:1}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);background:#f5f6f7}
+.facts div{padding:18px 20px;border-right:1px solid var(--rule);font-size:14px}
+.facts div:last-child{border-right:0}
+.facts small{display:block;color:var(--mut);font-size:12.5px;margin-bottom:2px}
+.facts b{font-weight:600}
+/* sections */
+.sec{padding:92px 0;border-top:1px solid var(--rule);margin-top:92px;position:relative}
+.sec::before{content:"";position:absolute;left:24px;top:-1px;width:56px;height:3px;background:var(--spot)}
+.g{display:grid;grid-template-columns:300px 1fr;gap:48px}
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.sw{aspect-ratio:4/5;border:1px solid #8b939b;position:relative;overflow:hidden;margin-bottom:16px}
+.sw::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle at var(--mx,50%) var(--my,35%),rgba(255,255,255,.75),transparent 48%)}
+.s1{background-image:radial-gradient(circle,rgba(255,255,255,.95) 0 10px,rgba(0,0,0,.2) 11px 12px,transparent 13px),inherit;background-size:52px 52px,auto}
+.s2::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--spot) 0 12px,transparent 12px 26px);-webkit-mask:linear-gradient(0deg,transparent 22%,#000 22% 66%,transparent 66%);mask:linear-gradient(0deg,transparent 22%,#000 22% 66%,transparent 66%)}
+.s3::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--ink),var(--ink)) 50% 34%/1.5px 52% no-repeat,linear-gradient(var(--ink),var(--ink)) 50% 52%/62% 1.5px no-repeat,radial-gradient(circle at 50% 52%,transparent 0 17%,var(--ink) 17.6% 18.6%,transparent 19.2%)}
+.pr p{margin:6px 0 12px;color:var(--mut);font-size:14px}
+.lk{font-weight:600;font-size:14px;border-bottom:1.5px solid var(--spot);padding-bottom:1px}
+.dl{display:grid;margin:24px 0 0}
+.dl div{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:13px 0;border-top:1px solid var(--rule);font-size:14px}
+.dl div:last-child{border-bottom:1px solid var(--rule)}
+.dl dt{color:var(--mut)}.dl dd{margin:0;font-weight:600}
+.pl{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:16px;padding-top:52px;--p:0}
+.rb{position:absolute;left:0;right:0;top:14px;height:12px;border:1px solid #8b939b;overflow:hidden}
+.rb::before{content:"";position:absolute;inset:0;width:calc(var(--p)*100%);background:var(--spot)}
+.st{position:relative}
+.st::before{content:"";position:absolute;top:-38px;left:0;width:2px;height:22px;background:var(--ink)}
+.st p{margin:6px 0 0;color:var(--mut);font-size:13.5px}
+.docs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:60px;border:1px solid var(--rule)}
+.docs div{padding:22px;border-right:1px solid var(--rule);background:#f5f6f7}
+.docs div:last-child{border-right:0}
+.docs p{margin:6px 0 0;color:var(--mut);font-size:13.5px}
+.dk{background:var(--ink);color:var(--paper);border-top:0}
+.dk::before{background:#EDEFF1}
+.dk .dl dt{color:#97a2b0}.dk .dl div{border-color:#ffffff24}
+.ct2{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ct2 div{aspect-ratio:4/3;opacity:.88}
+.fm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fm label{display:grid;gap:6px;font-size:13px;color:#a8b2bf}
+.fm .f{grid-column:1/-1}
+.fm input,.fm textarea{font:inherit;color:#EDEFF1;background:transparent;border:1px solid #ffffff3d;padding:11px 12px;border-radius:0}
+.fm input:focus,.fm textarea:focus{border-color:#EDEFF1;outline:0}
+.hp{position:absolute;left:-9999px}
+.ok{grid-column:1/-1;font-size:13px;color:#a8b2bf;min-height:20px;margin:0}
+footer{background:var(--ink);color:#8d97a4;font-size:13px;padding:40px 0 30px;border-top:1px solid #ffffff1f}
+.fo{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px}
+.fo h4{margin:0 0 10px;color:#EDEFF1;font-size:13px}
+.fo a{display:block;padding:3px 0}.fo a:hover{color:#fff}
+.cp{margin-top:28px;padding-top:18px;border-top:1px solid #ffffff1f}
+.rv{opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s}.rv.in{opacity:1;transform:none}
+@media (max-width:900px){
+ .menu,.staff{display:none}.bt{display:block}
+ header.open .menu{display:flex;flex-direction:column;position:absolute;top:100%;left:0;right:0;background:var(--paper);padding:18px 24px;gap:14px;border-bottom:1px solid var(--rule)}
+ .w.hc{padding-top:max(28px,5vh);padding-bottom:calc(26px + env(safe-area-inset-bottom,0px))}.hero h1{font-size:clamp(40px,13vw,64px)}.hx p{font-size:16px;margin:14px 0 18px}#brand{font-size:20px}
+ .facts{grid-template-columns:1fr 1fr}.facts div:nth-child(2){border-right:0}.facts div:nth-child(-n+2){border-bottom:1px solid var(--rule)}
+ .g{grid-template-columns:1fr;gap:28px}.pg{grid-template-columns:1fr}.sw{aspect-ratio:16/10}
+ .pl{grid-template-columns:1fr;padding:0 0 0 30px;gap:26px}
+ .rb{left:0;top:0;bottom:0;right:auto;width:12px;height:auto}.rb::before{width:100%;height:calc(var(--p)*100%)}
+ .st::before{top:11px;left:-30px;width:22px;height:2px}
+ .docs{grid-template-columns:1fr;margin-top:40px}.docs div{border-right:0;border-bottom:1px solid var(--rule)}.docs div:last-child{border-bottom:0}
+ .fo{grid-template-columns:1fr 1fr}.fo>div:first-child{grid-column:1/-1}
+ .sec{padding:64px 0;margin-top:64px}
+}
+@media (max-width:520px){.fm{grid-template-columns:1fr}}
+/* narrow / portrait: foil runs as a moving background behind the text */
+@media (max-width:900px),(max-aspect-ratio:1/1){.hs::after{display:block;background:linear-gradient(180deg,rgba(8,12,18,.86) 0%,rgba(8,12,18,.7) 34%,rgba(8,12,18,.26) 50%,rgba(8,12,18,.1) 74%,rgba(8,12,18,.84) 100%)}}
+@media (max-width:420px){.w{padding-left:16px;padding-right:16px}.dl div{grid-template-columns:110px 1fr}}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header id="hd"><div class="w nav">
+ <a class="logo" href="#top"><i></i>Pinnacle Foils</a>
+ <nav class="menu" id="menu" aria-label="Primary"><a href="#top">Home</a><a href="#products">Products</a><a href="#facility">Facility</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
+ <a class="staff" href="/login">Staff Login</a>
+ <button class="bt" id="bt" aria-label="Menu" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg></button>
+</div></header>
+
+<main id="top">
+<section class="hero" id="hero"><div class="hs">
+ <canvas id="gl" aria-hidden="true"></canvas>
+ <div class="w hc">
+  <div class="hx">
+   <h1>Precision<br>in every<br>print.</h1>
+   <p>Aluminium foil printing solutions for pharmaceutical packaging.</p>
+   <div class="cta"><a class="btn lt p" href="#products">Explore Products</a><a class="btn lt" href="#contact">Contact Us</a></div>
+  </div>
+  <div class="bf">
+   <label for="brand">Your brand, printed on foil</label>
+   <div class="bw">
+    <svg class="bm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    <input id="brand" type="text" maxlength="26" placeholder="Type your brand name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+   </div>
+  </div>
+ </div>
+</div></section>
+
+<div class="w"><div class="facts">
+ <div><small>Company</small><b>Pinnacle Foils Limited</b></div>
+ <div><small>Sector</small><b>Foil printing &amp; packaging</b></div>
+ <div><small>Primary market</small><b>Pharmaceutical packaging</b></div>
+ <div><small>Location</small><b>Dhour, Turag, Dhaka</b></div>
+</div></div>
+
+<section class="sec" id="products"><div class="w g">
+ <div><h2>Explore Our Products</h2></div>
+ <div class="pg rv">
+  <a class="pr" href="#"><div class="sw foil s1"></div><h3>Printed Aluminium Blister Foil</h3><p>For tablet and capsule blister packs.</p><span class="lk">View details</span></a>
+  <a class="pr" href="#"><div class="sw foil s2"></div><h3>Custom Printed Foil</h3><p>Made to your artwork and colours.</p><span class="lk">View details</span></a>
+  <a class="pr" href="#"><div class="sw foil s3"></div><h3>Foil Printing Solutions</h3><p>Support from artwork to delivery.</p><span class="lk">View details</span></a>
+ </div>
+</div></section>
+
+<section class="sec" id="quality"><div class="w">
+ <h2 style="margin-bottom:56px">Attention to Every Detail</h2>
+ <div class="pl rv" id="pl"><span class="rb foil"></span>
+  <div class="st"><h3>Artwork</h3><p>Design and colour sign-off.</p></div>
+  <div class="st"><h3>Print</h3><p>Text and code clarity checked.</p></div>
+  <div class="st"><h3>Material &amp; batch</h3><p>Foil type and batch record.</p></div>
+  <div class="st"><h3>Reel &amp; weight</h3><p>Reel size and weight details.</p></div>
+  <div class="st"><h3>Delivery</h3><p>Challan and paperwork.</p></div>
+ </div>
+ <div class="docs rv">
+  <div><h3>Delivery challan</h3><p>Batch, reel and weight details with every order.</p></div>
+  <div><h3>Print approval</h3><p>Artwork and colour confirmed before production.</p></div>
+  <div><h3>Batch records</h3><p>Each production batch is documented.</p></div>
+ </div>
+</div></section>
+
+<section class="sec dk" id="facility" style="margin-top:92px"><div class="w g">
+ <div><h2>Inside Our Facility</h2></div>
+ <div class="rv">
+  <div class="ct2"><div class="foil"></div><div class="foil"></div><div class="foil"></div></div>
+  <dl class="dl"><div><dt>Location</dt><dd>Dhour, Turag, Dhaka, Bangladesh</dd></div></dl>
+ </div>
+</div></section>
+
+<section class="sec" id="about" style="margin-top:0;border-top:0"><div class="w g">
+ <div><h2>About Pinnacle Foils</h2></div>
+ <div class="rv">
+  <p style="max-width:56ch;margin:0;font-size:18px;line-height:1.55">Pinnacle Foils Limited is a Bangladesh-based aluminium foil printing and packaging company serving mainly pharmaceutical packaging.</p>
+  <dl class="dl">
+   <div><dt>Company</dt><dd>Pinnacle Foils Limited</dd></div>
+   <div><dt>Sector</dt><dd>Aluminium foil printing &amp; packaging</dd></div>
+   <div><dt>Primary market</dt><dd>Pharmaceutical packaging</dd></div>
+   <div><dt>Location</dt><dd>Dhour, Turag, Dhaka, Bangladesh</dd></div>
+  </dl>
+  <p style="margin:20px 0 0"><a class="lk" href="#">Read more about us</a></p>
+ </div>
+</div></section>
+
+<section class="sec dk" id="contact" style="margin-top:92px"><div class="w g">
+ <div><h2>Have a packaging requirement?</h2><p style="color:#97a2b0;margin:14px 0 24px;max-width:26ch">Tell us what you need. We’ll help you take the next step.</p><a class="btn" style="border-color:#EDEFF1" href="tel:">Call Us</a></div>
+ <form class="fm rv" id="fm" novalidate>
+  <label>Your name<input name="n" autocomplete="name"></label>
+  <label>Company<input name="c" autocomplete="organization"></label>
+  <label>Phone or email<input name="p"></label>
+  <label>Product type<input name="t"></label>
+  <label class="f">Your requirement<textarea name="m" rows="4"></textarea></label>
+  <input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="f"><button class="btn" style="border-color:#EDEFF1;background:#EDEFF1;color:#0D1117" type="submit">Send enquiry</button></div>
+  <p class="ok" id="ok" role="status"></p>
+ </form>
+</div></section>
+</main>
+
+<footer><div class="w"><div class="fo">
+ <div><strong style="color:#EDEFF1;font-size:15px">Pinnacle Foils Limited</strong><br>Dhour, Turag, Dhaka, Bangladesh</div>
+ <div><h4>Pages</h4><a href="#products">Products</a><a href="#facility">Facility</a><a href="#about">About</a></div>
+ <div><h4>Contact</h4><a href="#contact">Send enquiry</a><a href="/login">Staff Login</a></div>
+</div><div class="cp">© 2026 Pinnacle Foils Limited</div></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var d=document,rm=matchMedia('(prefers-reduced-motion:reduce)').matches,$=function(i){return d.getElementById(i)};
+var hd=$('hd'),bt=$('bt');
+bt.onclick=function(){bt.setAttribute('aria-expanded',hd.classList.toggle('open'))};
+[].forEach.call(d.querySelectorAll('#menu a'),function(a){a.onclick=function(){hd.classList.remove('open')}});
+/* 3D foil press */
+(function(){
+var T=window.THREE,cv=$('gl');if(!T||!cv)return;
+var renderer;try{renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){return}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+var scene=new T.Scene(),camera=new T.PerspectiveCamera(34,1,.1,100),group=new T.Group();scene.add(group);
+/* studio environment: soft boxes on a dark dome */
+var ec=d.createElement('canvas');ec.width=1024;ec.height=512;var ex=ec.getContext('2d');
+var gr=ex.createLinearGradient(0,0,0,512);gr.addColorStop(0,'#33465f');gr.addColorStop(.5,'#10161f');gr.addColorStop(1,'#05080c');ex.fillStyle=gr;ex.fillRect(0,0,1024,512);
+function box(x,y,w,h,c){ex.save();ex.shadowColor=c;ex.shadowBlur=46;ex.fillStyle=c;ex.fillRect(x,y,w,h);ex.restore()}
+box(110,90,280,64,'#ffffff');box(600,70,320,44,'#ffe4d0');box(390,250,240,34,'#a9c8ff');box(30,330,190,26,'#ffffff');box(800,300,170,26,'#ffd0b0');
+var et=new T.CanvasTexture(ec);et.mapping=T.EquirectangularReflectionMapping;et.encoding=T.sRGBEncoding;
+var pm=new T.PMREMGenerator(renderer);scene.environment=pm.fromEquirectangular(et).texture;
+/* printed texture */
+var CW=2048,CH=224,fc=d.createElement('canvas');fc.width=CW;fc.height=CH;var fx=fc.getContext('2d');
+var bc=d.createElement('canvas');bc.width=CW;bc.height=CH;var bx=bc.getContext('2d');
+var bg=bx.createLinearGradient(0,0,CW,0);for(var i=0;i<=16;i++){bg.addColorStop(i/16,i%2?'#e9ecef':'#aab2b9')}
+bx.fillStyle=bg;bx.fillRect(0,0,CW,CH);
+for(i=0;i<420;i++){bx.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.06)';bx.fillRect(Math.random()*CW*.6,Math.random()*CH,CW*(.2+Math.random()*.6),1)}
+var tex=new T.CanvasTexture(fc);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
+var texB=new T.CanvasTexture(fc);texB.encoding=T.sRGBEncoding;texB.anisotropy=8;texB.wrapT=T.RepeatWrapping;texB.repeat.set(1,-1);texB.offset.set(0,1);
+var ink1=true,ink2=true,F1=.04*CW,F2=.08*CW,PITCH=512,DEF='Pinnacle Foils',brand=DEF,bfs=46,btw=0,FF='"Bricolage Grotesque",system-ui,sans-serif';
+function fit(){fx.font='800 46px '+FF;var w=fx.measureText(brand).width;bfs=46*Math.min(1,380/Math.max(1,w));fx.font='800 '+bfs.toFixed(1)+'px '+FF;btw=fx.measureText(brand).width}
+function cell1(x){fx.fillStyle='#1F3FBF';fx.font='800 '+bfs.toFixed(1)+'px '+FF;fx.textBaseline='alphabetic';
+ fx.fillText(brand,x+16,96+(46-bfs)*.3);
+ fx.fillRect(x+16,122,btw,5);fx.lineWidth=6;fx.strokeStyle='#1F3FBF';var cx=x+16+btw+54;fx.beginPath();fx.arc(cx,92,26,0,6.3);fx.stroke();fx.beginPath();fx.arc(cx,92,8,0,6.3);fx.fill();
+ fx.fillStyle='#0D1117';fx.fillRect(x,18,2,16);fx.fillRect(x-7,25,16,2);fx.fillRect(x,CH-34,2,16);fx.fillRect(x-7,CH-27,16,2)}
+function cell2(x){fx.fillStyle='#D6402B';fx.fillRect(x+16,150,176,9);fx.fillRect(x+16,170,104,6);fx.fillRect(x+300,138,32,4);fx.fillRect(x+314,126,4,28)}
+function layer(front,fn,on,off){if(!on)return;fx.save();fx.beginPath();fx.rect(front,0,CW-front,CH);fx.clip();for(var k=-1;k<5;k++)fn(k*PITCH+off%PITCH);fx.restore()}
+function paint(off){fit();fx.drawImage(bc,0,0);layer(F1,cell1,ink1,off);layer(F2,cell2,ink2,off);tex.needsUpdate=true;texB.needsUpdate=true}
+/* ribbon */
+var N=220,M=14,HW=1.25;
+var curve=new T.CatmullRomCurve3([new T.Vector3(-11,-3,-1),new T.Vector3(-6,-1.2,1.5),new T.Vector3(-2,.8,-1),new T.Vector3(2,0,1.6),new T.Vector3(6,1.8,-.6),new T.Vector3(11,3,1)]);
+var P=[],Tg=[],S0=[],Z=new T.Vector3(0,0,1);
+for(i=0;i<=N;i++){var p=curve.getPointAt(i/N),t=curve.getTangentAt(i/N).normalize();P.push(p);Tg.push(t);S0.push(new T.Vector3().crossVectors(t,Z).normalize())}
+var pos=new Float32Array((N+1)*(M+1)*3),uv=new Float32Array((N+1)*(M+1)*2),idx=[];
+for(i=0;i<=N;i++)for(var j=0;j<=M;j++){var q=i*(M+1)+j;uv[q*2]=i/N;uv[q*2+1]=1-j/M;if(i<N&&j<M){var a=q,b=q+1,c2=q+M+1,d2=q+M+2;idx.push(a,b,c2,b,d2,c2)}}
+var geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2));geo.setIndex(idx);
+var v=new T.Vector3(),cr=new T.Vector3();
+function shape(time){
+ for(var i=0;i<=N;i++){var u=i/N,th=.95*Math.sin(u*5.4+time*.35)+.28*Math.sin(u*11+time*.22),cs=Math.cos(th),sn=Math.sin(th);
+  cr.crossVectors(Tg[i],S0[i]);v.copy(S0[i]).multiplyScalar(cs).addScaledVector(cr,sn);
+  for(var j=0;j<=M;j++){var k=(i*(M+1)+j)*3,o=(j/M*2-1)*HW;pos[k]=P[i].x+v.x*o;pos[k+1]=P[i].y+v.y*o;pos[k+2]=P[i].z+v.z*o}}
+ geo.attributes.position.needsUpdate=true;geo.computeVertexNormals()}
+var mesh=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,metalness:.92,roughness:.28,side:T.FrontSide,envMapIntensity:1.3}));
+var meshB=new T.Mesh(geo,new T.MeshStandardMaterial({map:texB,metalness:.92,roughness:.28,side:T.BackSide,envMapIntensity:1.3}));
+group.add(mesh);group.add(meshB);
+var pl=new T.PointLight(0xffe6d2,1.1,60);pl.position.set(4,5,7);scene.add(pl);
+/* sizing */
+var mq=matchMedia('(max-width:900px),(max-aspect-ratio:1/1)'),speed=160;
+function size(){var r=cv.parentNode.getBoundingClientRect(),mob=mq.matches;renderer.setPixelRatio(Math.min(devicePixelRatio||1,mob?1.5:2));renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;
+ if(mob){camera.position.set(0,0,16);group.position.set(0,-2.1,0);group.rotation.z=.3;group.scale.setScalar(1.3);speed=120}
+ else{camera.position.set(0,.2,9.4);group.position.set(1.9,0,0);group.rotation.z=0;group.scale.setScalar(1);speed=160}
+ camera.lookAt(0,0,0);camera.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+/* state */
+var running=!rm,auto=0,last=0,time=0,rx=0,ry=0,tx=0,ty=0,vis=true,hero=$('hero'),bi=$('brand');
+cv.parentNode.addEventListener('pointermove',function(e){var r=cv.getBoundingClientRect();tx=((e.clientX-r.left)/r.width*2-1)*.22;ty=((e.clientY-r.top)/r.height*2-1)*.1});
+if('IntersectionObserver' in window)new IntersectionObserver(function(en){vis=en[0].isIntersecting}).observe(hero);
+bi.addEventListener('input',function(){brand=bi.value.replace(/\s+/g,' ').trim()||DEF});
+bi.addEventListener('keydown',function(e){if(e.key==='Enter')bi.blur()});
+function frame(t){var dt=Math.min(.05,(t-last)/1000);last=t;
+ if(vis){if(running){auto+=speed*dt;time+=dt}
+  rx+=(tx-rx)*.06;ry+=(ty-ry)*.06;group.rotation.y=rx;group.rotation.x=ry;
+  shape(time);paint(((auto%2048)+2048)%2048);renderer.render(scene,camera)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+})();
+/* swatch light */
+[].forEach.call(d.querySelectorAll('.sw'),function(s){s.addEventListener('pointermove',function(e){var r=s.getBoundingClientRect();s.style.setProperty('--mx',((e.clientX-r.left)/r.width*100)+'%');s.style.setProperty('--my',((e.clientY-r.top)/r.height*100)+'%')})});
+/* reveal + ink progress */
+var rv=d.querySelectorAll('.rv');
+if('IntersectionObserver' in window&&!rm){var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{threshold:.1});rv.forEach(function(e){io.observe(e)})}
+else rv.forEach(function(e){e.classList.add('in')});
+var pl=$('pl'),tk=false;
+function ink(){tk=false;var r=pl.getBoundingClientRect(),p=rm?1:Math.min(1,Math.max(0,(innerHeight*.85-r.top)/(Math.max(r.height,200)+innerHeight*.25)));pl.style.setProperty('--p',p)}
+addEventListener('scroll',function(){if(!tk){tk=true;requestAnimationFrame(ink)}},{passive:true});addEventListener('resize',ink);ink();
+$('fm').addEventListener('submit',function(e){e.preventDefault();if(e.target.web.value)return;$('ok').textContent='Thank you. We’ll get back to you soon.'});
+})();
+</script>
+</body>
+</html>
