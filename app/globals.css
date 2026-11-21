@@ -110,7 +110,7 @@
  .challan-acceptance,.challan-signatures,.challan-stamp-space{break-inside:avoid}
  .challan-signatures{margin-top:13mm}
 }
-@page delivery-challan{size:A4 portrait;margin:63.5mm 13mm 13mm}@page bill-document{size:A4 portrait;margin:63.5mm 13mm 13mm}
+@page delivery-challan{size:A4 portrait;margin:63.5mm 13mm 13mm}@page bill-document{size:A4 portrait;margin:2in 13mm 13mm}
 @media print{
  .challan-paper{page:delivery-challan}
  .challan-table .challan-stamp-space td{height:12mm}
@@ -214,3 +214,12 @@
 }
 
 .brand-mark,.sidebar-top .brand-mark{width:44px;height:36px;flex:0 0 44px;padding:0;background:transparent;overflow:visible}.sidebar-top .brand{font-size:13px}
+
+.invoice-paper.bill-layout.document-print .bill-layout-signatures{margin:0;padding-top:1.5in}
+@media print{
+ .invoice-paper.bill-layout.document-print{min-height:0}
+ .invoice-paper.bill-layout.document-print .bill-layout-signatures{
+  margin:0;
+  padding-top:calc(1.5in / var(--document-print-scale,1));
+ }
+}
