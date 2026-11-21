@@ -29,6 +29,39 @@ const Dialog=({title,onClose,children,onSave,busy=false,saveLabel='Save',documen
 const Action=({children,onClick,primary=false,disabled=false})=><button type="button" className={primary?'primary-action':'secondary-action'} disabled={disabled} onClick={onClick}>{children}</button>;
 const ReportNav=({year,setYear,month,setMonth})=><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={month} onChange={e=>setMonth(Number(e.target.value))}>{['January','February','March','April','May','June','July','August','September','October','November','December'].map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select></div>;
 function csvDownload(rows,columns,name){const val=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+[columns.map(x=>val(x.name)).join(','),...rows.map(r=>columns.map(c=>val(r[c.key])).join(','))].join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download=name+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+function SerialNumberForm({label,current,onSave}){
+ const [draft,setDraft]=useState(null);
+ const [status,setStatus]=useState('');
+ const [error,setError]=useState('');
+ const [saving,setSaving]=useState(false);
+ const value=draft??String(current??'');
+ async function submit(event){
+  event.preventDefault();
+  const next=Number(value);
+  if(!/^\d+$/.test(value)||!Number.isSafeInteger(next)||next<1||next>1e12){
+   setError('Enter a whole number from 1 to 1,000,000,000,000.');
+   return;
+  }
+  setSaving(true);
+  setStatus('');
+  setError('');
+  try{
+   await onSave(next);
+   setDraft(null);
+   setStatus('Saved.');
+  }catch(err){setError(err.message)}
+  finally{setSaving(false)}
+ }
+ return <form onSubmit={submit} style={{marginBottom:16}}>
+  <label className="field">
+   <span>{label}</span>
+   <input type="text" inputMode="numeric" required maxLength={13} value={value} disabled={saving} onChange={event=>{setDraft(event.target.value);setStatus('');setError('')}}/>
+  </label>
+  <button type="submit" className="primary-action" style={{marginTop:8}} disabled={saving||!value||Number(value)===current}>{saving?'Saving…':'Save'}</button>
+  {status&&<small role="status" style={{marginLeft:10}}>{status}</small>}
+  {error&&<p className="error-message" role="alert">{error}</p>}
+ </form>;
+}
 function BillField({label,type='text',value='',onChange,readOnly=false,note}){
  return <div className="bill-field-group"><label className="bill-layout-field"><span>{label}</span><input type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/></label>
  {note&&<small style={{visibility:String(value??'').trim()?'visible':'hidden'}}>{note}</small>}</div>;
@@ -263,7 +296,11 @@ export default function Portal(){
  async function previewBackup(b){try{const p=await api('/backup',{method:'POST',body:JSON.stringify({action:'preview',id:b.id})});alert('Backup '+p.createdAt+'\n'+JSON.stringify(p.counts,null,2))}catch(e){safe(e.message)}}
  async function getDocument(d){try{const response=await api('/documents/'+d.id,{raw:true});const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)}catch(e){safe(e.message)}}
  async function submitSettings(e){e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);try{await api('/records/settings',{method:'POST',body:JSON.stringify(Object.fromEntries(f.entries()))});await fetchSet('settings');success('Settings updated.')}catch(e){safe(e.message)}finally{setBusy(false)}}
- async function counterChange(type){const next=prompt(`Next ${type} serial (check existing records first):`,String(counters[type]??''));if(!next)return;try{await api('/counters',{method:'PATCH',body:JSON.stringify({type,next:Number(next)})});await fetchSet('counters');success('Next serial updated.')}catch(e){safe(e.message)}}
+ async function counterChange(type,next){
+  await api('/counters',{method:'PATCH',body:JSON.stringify({type,next})});
+  setCounters(current=>({...current,[type]:next}));
+  await fetchSet('counters');
+ }
  
  if(!authReady)return <div className="portal-shell"><aside className="portal-sidebar" aria-hidden="true"><div className="sidebar-top"><Brand/></div><div className="portal-skeleton-menu"/></aside><main className="portal-main"><header className="portal-top"><div className="portal-skeleton portal-skeleton-title"/></header><div className="portal-body"><div className="portal-skeleton portal-skeleton-heading"/><div className="portal-skeleton-grid">{[1,2,3,4].map(i=><div key={i} className="portal-skeleton portal-skeleton-card"/>)}</div><div className="portal-skeleton portal-skeleton-table"/></div></main></div>;
  if(!user)return <div style={{padding:45}}><p>{error||'Access denied.'}</p><a href="/login">Return to login</a></div>;
@@ -304,7 +341,10 @@ export default function Portal(){
  {screen==='Documents'&&<div className="data-card"><Table columns={[{name:'NAME',key:'name'},{name:'TYPE',key:'category'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'SIZE',render:r=>(r.size/1024).toFixed(0)+' KB'},{name:'UPLOADED',render:r=>String(r.createdAt||'').slice(0,10)},{name:'',render:r=><Action onClick={()=>getDocument(r)}>Download</Action>}]} rows={docs}/></div>}
  {screen==='Staff & Access'&&<StaffManagement staff={staff} currentUser={user} onRefresh={()=>fetchSet('staff')}/>}
   {screen==='Backups'&&<div className="data-card"><p className="small-note">Scheduled daily at 01:00 Asia/Dhaka (19:00 UTC). Each archive is AES-256-GCM encrypted before upload. Drive integration requires private OAuth or Shared Drive credentials.</p><Table columns={[{name:'BACKUP',key:'name'},{name:'CREATED',key:'createdAt'},{name:'SOURCE',key:'source'},{name:'SIZE',render:r=>((r.bytes||0)/1024).toFixed(0)+' KB'},{name:'',render:r=><div className="action-pair"><Action onClick={()=>previewBackup(r)}>Preview</Action>{user.role==='owner'&&<button className="danger-action" onClick={()=>restoreBackup(r)}>Restore</button>}</div>}]} rows={items('backups')}/><p className="dashboard-footnote">Restore is owner-only and merges archived records; review current entries before restoring. Keep encryption key separately backed up.</p></div>}
- {screen==='Settings'&&<div className="panel-grid"><div className="data-card"><h3>Company details</h3><form key={JSON.stringify(settings)} onSubmit={submitSettings} className="form-grid"><Field label="REGISTERED COMPANY NAME"><input name="companyName" defaultValue={settings.companyName||''}/></Field><Field label="TAGLINE"><input name="tagline" defaultValue={settings.tagline||''}/></Field><Field label="BENGALI COMPANY NAME"><input name="companyNameBn" defaultValue={settings.companyNameBn||''}/></Field><Field label="INDUSTRY"><input name="industry" defaultValue={settings.industry||''}/></Field><Field label="REGISTRATION NUMBER"><input name="registrationNo" defaultValue={settings.registrationNo||''}/></Field><Field label="LICENSE NUMBER"><input name="licenseNo" defaultValue={settings.licenseNo||''}/></Field><Field label="FACTORY CLASS"><input name="factoryClass" defaultValue={settings.factoryClass||''}/></Field><Field label="BUSINESS PHONE"><input name="phone" defaultValue={settings.phone||''}/></Field><Field label="BUSINESS EMAIL"><input name="email" defaultValue={settings.email||''}/></Field><Field label="OFFICE ADDRESS" wide><textarea name="officeAddress" defaultValue={settings.officeAddress||''}/></Field><Field label="DEFAULT VAT %"><input name="vatPercent" type="number" step="any" defaultValue={settings.vatPercent??15}/></Field><div className="wide"><button type="submit" disabled={busy} className="primary-action">Save company details</button></div></form></div><div className="data-card"><h3>Serial numbering</h3>{[['bills','Bill'],['challans','Delivery challan']].map(([type,name])=><div key={type} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'16px 0',borderBottom:'1px solid #e9eee7'}}><div><span className="small-note">NEXT {name.toUpperCase()} NO.</span><strong style={{display:'block',fontSize:22}}>{counters[type]||'—'}</strong></div><Action onClick={()=>counterChange(type)}>Change</Action></div>)}<p className="dashboard-footnote">Set both serial numbers manually using the latest paper registers before creating any Bill or Challan. Unconfigured counters cannot issue documents. Numbering is transactional and cannot decrease.</p></div></div>}
+ {screen==='Settings'&&<div className="panel-grid"><div className="data-card"><h3>Company details</h3><form key={JSON.stringify(settings)} onSubmit={submitSettings} className="form-grid"><Field label="REGISTERED COMPANY NAME"><input name="companyName" defaultValue={settings.companyName||''}/></Field><Field label="TAGLINE"><input name="tagline" defaultValue={settings.tagline||''}/></Field><Field label="BENGALI COMPANY NAME"><input name="companyNameBn" defaultValue={settings.companyNameBn||''}/></Field><Field label="INDUSTRY"><input name="industry" defaultValue={settings.industry||''}/></Field><Field label="REGISTRATION NUMBER"><input name="registrationNo" defaultValue={settings.registrationNo||''}/></Field><Field label="LICENSE NUMBER"><input name="licenseNo" defaultValue={settings.licenseNo||''}/></Field><Field label="FACTORY CLASS"><input name="factoryClass" defaultValue={settings.factoryClass||''}/></Field><Field label="BUSINESS PHONE"><input name="phone" defaultValue={settings.phone||''}/></Field><Field label="BUSINESS EMAIL"><input name="email" defaultValue={settings.email||''}/></Field><Field label="OFFICE ADDRESS" wide><textarea name="officeAddress" defaultValue={settings.officeAddress||''}/></Field><Field label="DEFAULT VAT %"><input name="vatPercent" type="number" step="any" defaultValue={settings.vatPercent??15}/></Field><div className="wide"><button type="submit" disabled={busy} className="primary-action">Save company details</button></div></form></div><div className="data-card"><h3>Serial numbering</h3>
+  <SerialNumberForm label="Next Bill No." current={counters.bills} onSave={next=>counterChange('bills',next)}/>
+  <SerialNumberForm label="Next Challan No." current={counters.challans} onSave={next=>counterChange('challans',next)}/>
+  <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
  </div></main>
  {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal);success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
