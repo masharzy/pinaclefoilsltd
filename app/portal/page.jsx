@@ -5,7 +5,7 @@ import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredS
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
-import {billDateText,parseBillDate,formatBillDateDraft} from '@/lib/bill-date.mjs';
+import {billDateText,parseBillDate,formatBillDateDraft,isPossibleBillDateDraft} from '@/lib/bill-date.mjs';
 import {normalizeBillNumber} from '@/lib/document-serial.mjs';
 import {calculateBill,closingBalance,takaInWords,isAccountedBill} from '@/lib/accounting.mjs';
 import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
@@ -101,7 +101,10 @@ function BillDateInput({label,value,onChange,readOnly,required}){
   <input ref={input} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly} required={required}
    value={readOnly?billDateText(value):draft} onFocus={()=>setOpen(!readOnly)} onClick={()=>setOpen(!readOnly)}
    onChange={event=>{
-    update(formatBillDateDraft(event.target.value,event.nativeEvent.inputType?.startsWith('delete')));
+    const deleting=event.nativeEvent.inputType?.startsWith('delete');
+    const next=formatBillDateDraft(event.target.value,deleting);
+    if(!deleting&&!isPossibleBillDateDraft(next))return;
+    update(next);
     setOpen(true);
    }}/>
   {open&&!readOnly&&<div className="bill-calendar-popup" role="group" aria-label={label+' calendar'}>
