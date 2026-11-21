@@ -65,7 +65,7 @@ function SerialNumberForm({label,current,onSave}){
  </form>;
 }
 function BillField({label,type='text',value='',onChange,readOnly=false,note}){
- return <div className="bill-field-group"><label className="bill-layout-field"><span>{label}</span><input type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/></label>
+ return <div className="bill-field-group"><label className="bill-layout-field"><span>{label}:</span><input type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/></label>
  {note&&<small style={{visibility:String(value??'').trim()?'visible':'hidden'}}>{note}</small>}</div>;
 }
 const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',packingDetails:'',grossWeightKg:'',batchNo:''});
@@ -76,6 +76,19 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  const [busy,setBusy]=useState(false);
  const [saveError,setSaveError]=useState('');
  const [referencesOpen,setReferencesOpen]=useState(false);
+ const [billSerial,setBillSerial]=useState(undefined);
+ const [serialAttempt,setSerialAttempt]=useState(0);
+ const [serialError,setSerialError]=useState('');
+ useEffect(()=>{
+  if(!isBill||editing)return;
+  let active=true;
+  setBillSerial(undefined);
+  setSerialError('');
+  api('/counters?type=bills').then(data=>{
+   if(active)setBillSerial(data.items.bills);
+  }).catch(error=>{if(active)setSerialError(error.message)});
+  return()=>{active=false};
+ },[isBill,editing,serialAttempt]);
  const change=(name,v)=>setForm(f=>({...f,[name]:v}));
  const rowChange=(i,k,v)=>setForm(f=>({...f,items:f.items.map((r,j)=>i===j?{...r,[k]:v}:r)}));
  const selectedChallan=challans.find(c=>c.id===form.challanId&&c.companyId===form.companyId);
@@ -83,12 +96,18 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  const billCalc=useMemo(()=>{try{return isBill?calculateBill(form.items.map(i=>({...i,quantityKg:Number(i.quantityKg),wastageKg:Number(i.wastageKg),rateTkPerKg:Number(i.rateTkPerKg)})),Number(form.vatPercent||0)):null}catch{return null}},[form.items,form.vatPercent,isBill]);
  async function save(e){e.preventDefault();setSaveError('');setBusy(true);try{
   const payload={...form};
-  if(isBill&&!selectedChallan)payload.challanId='';
   if(isBill&&selectedChallan){payload.challanNo=selectedChallan.challanNo;payload.challanDate=selectedChallan.date}
+  if(isBill&&!editing){
+   if(billSerial==null){setSaveError('A bill number is required before saving.');return}
+   payload.expectedSerial=billSerial;
+  }
   if(editing)await api('/records/'+kind,{method:'PATCH',body:JSON.stringify({...payload,id:editing.id})});
   else await api('/records/'+kind,{method:'POST',body:JSON.stringify(payload)});
   onDone();onClose();
- }catch(err){setSaveError(err.message)}finally{setBusy(false)}}
+ }catch(err){
+  setSaveError(err.message);
+  if(isBill&&!editing&&err.message.startsWith('The next bill number changed'))setSerialAttempt(attempt=>attempt+1);
+ }finally{setBusy(false)}}
  return <Dialog title={isBill?(editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy} error={saveError} documentForm>
  <div className={isBill?'document-entry-toolbar bill-entry-toolbar':'document-entry-toolbar'}>
   <div className="bill-row-actions">
@@ -110,28 +129,29 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
   <div className="bill-layout-meta">
    <div>
-    <BillField label="Delivery Challan No." value={selectedChallan?.challanNo??form.challanNo} readOnly={!!selectedChallan} onChange={v=>change('challanNo',v)}/>
+    <BillField label="D. Challan No." value={selectedChallan?.challanNo??form.challanNo} readOnly={!!selectedChallan} onChange={v=>change('challanNo',v)}/>
     <BillField label="Challan Date" type="date" value={selectedChallan?.date??form.challanDate} readOnly={!!selectedChallan} onChange={v=>change('challanDate',v)}/>
     <BillField label="Order No." value={form.orderNo} onChange={v=>change('orderNo',v)}/>
     <BillField label="Order Date" type="date" value={form.orderDate} onChange={v=>change('orderDate',v)}/>
     <BillField label="Vendor Code" value={form.vendorCode} onChange={v=>change('vendorCode',v)} note="Incepta only · Optional"/>
    </div>
    <div>
-    <BillField label="Bill No." value={form.billNo||'Assigned on save'} readOnly/>
+    <BillField label="Bill No." value={editing?.billNo??billSerial??(serialError?'Unavailable':billSerial===null?'Set in Settings':'Loading…')} readOnly/>
+    {serialError&&<button type="button" className="secondary-action" onClick={()=>setSerialAttempt(attempt=>attempt+1)}>Retry bill number</button>}
     <BillField label="Bill Date" type="date" value={form.billDate} onChange={v=>change('billDate',v)}/>
     <BillField label="GR No." value={form.grnNo} onChange={v=>change('grnNo',v)} note="Incepta only"/>
     <BillField label="GR Date" type="date" value={form.grnDate} onChange={v=>change('grnDate',v)} note="Incepta only"/>
    </div>
   </div>
-  <label className="bill-layout-field bill-company"><span>MR / MRS / MESSRS</span><select aria-label="Company name" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-  <div className="bill-layout-field"><span>Address</span><div className="bill-address">{company?.address||''}</div></div>
+  <label className="bill-layout-field bill-company"><span>MR / MRS / MESSRS:</span><select aria-label="Company name" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+  <div className="bill-layout-field"><span>Address:</span><div className="bill-address">{company?.address||''}</div></div>
   <datalist id="bill-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
   <div className="bill-table-scroll"><BillTable items={form.items} vatPercent={Number(form.vatPercent||0)} calculation={billCalc} renderItem={(item,i)=><>
    <td><input aria-label={'Particulars '+(i+1)} list="bill-products" required value={item.product} onChange={e=>rowChange(i,'product',e.target.value)}/></td>
    <td><input aria-label={'Quantity '+(i+1)} type="number" step="any" min="0" required value={item.quantityKg} onChange={e=>rowChange(i,'quantityKg',e.target.value)}/></td>
    <td><input aria-label={'Unit price '+(i+1)} type="number" step="any" min="0" required value={item.rateTkPerKg} onChange={e=>rowChange(i,'rateTkPerKg',e.target.value)}/></td>
   </>}/></div>
-  <div className="bill-layout-field"><span>Taka in words</span><output className="bill-address" aria-label="Taka in words">{takaInWords(billCalc?.totalPaisa)}</output></div>
+  <div className="bill-layout-field"><span>Taka in words:</span><output className="bill-address" aria-label="Taka in words">{takaInWords(billCalc?.totalPaisa)}</output></div>
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
  </div>:<>
   <datalist id="challan-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
@@ -346,8 +366,8 @@ export default function Portal(){
   <div className="panel-grid"><div className="panel"><h3>Recent bills</h3><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'POSTING DATE',key:'postingDate'},{name:'TOTAL',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>}]} rows={bills.slice(0,8)}/></div><div className="panel"><h3>Operations</h3><div style={{display:'grid',gap:10}}>{[['Bills','Create or post a bill'],['Challans','Document a delivery'],['Outstanding','Review monthly dues'],['Company Ledger','Review annual balances']].filter(x=>available.some(n=>n[0]===x[0])).map(x=><button key={x[0]} className="secondary-action" style={{textAlign:'left',padding:14,display:'flex',justifyContent:'space-between'}} onClick={()=>navTo(x[0])}><span><strong style={{display:'block'}}>{x[0]}</strong><small>{x[1]}</small></span><Icon name="arrow" size={16}/></button>)}</div></div></div>
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
- {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{r.status==='draft'&&allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id,'_blank')}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills)}/></div>}
- {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'',render:r=><Action onClick={()=>window.open('/portal/print/'+r.id+'?type=challans','_blank')}>Print</Action>}]} rows={filterRows(challans)}/></div>}
+ {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id,'_blank')}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills)}/></div>}
+ {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('challans.write')&&<Action onClick={()=>act('challans',r)}>Edit</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id+'?type=challans','_blank')}>Print</Action></div>}]} rows={filterRows(challans)}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
  {screen==='Payments & AIT'&&<div className="data-card"><div className="toolbar"><input placeholder="Search payment" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'REFERENCE',key:'reference'},{name:'CHEQUE',render:r=>fmt(r.chequePaisa),num:true},{name:'AIT',render:r=>fmt(r.aitPaisa),num:true},{name:'REJECT',render:r=>fmt(r.rejectPaisa),num:true},{name:'CYLINDER',render:r=>fmt(r.cylinderPaisa),num:true}]} rows={filterRows(payments)}/></div>}
@@ -368,7 +388,7 @@ export default function Portal(){
   <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
  </div>}
  </div></main>
- {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal);success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
+ {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
  {modal==='products'?<ProductForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('products')} fail={safe}/>:null}
  {modal==='payments'?<PaymentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('payments')} fail={safe}/>:null}

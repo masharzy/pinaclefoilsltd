@@ -2,7 +2,11 @@ import {limitMutation} from '@/lib/rate-limit';
 import {db} from '@/lib/firebase-admin';
 import {authorize,handle,json,body,sameOrigin,HttpError} from '@/lib/security';
 export const runtime='nodejs';
-export async function GET(req){try{await authorize(req,'settings.manage');const ids=['bills','challans'];const rows=await Promise.all(ids.map(x=>db().collection('_counters').doc(x).get()));return json({items:Object.fromEntries(rows.map((r,i)=>[ids[i],r.exists?Number(r.data()?.next):null]))})}catch(e){return handle(e)}}
+export async function GET(req){try{
+ const type=new URL(req.url).searchParams.get('type');
+ if(type!==null&&type!=='bills')throw new HttpError(400,'Invalid counter');
+ await authorize(req,type==='bills'?'bills.write':'settings.manage');
+ const ids=type==='bills'?[type]:['bills','challans'];const rows=await Promise.all(ids.map(x=>db().collection('_counters').doc(x).get()));return json({items:Object.fromEntries(rows.map((r,i)=>[ids[i],r.exists?Number(r.data()?.next):null]))})}catch(e){return handle(e)}}
 export async function PATCH(req){
  try{sameOrigin(req);const u=await authorize(req,'settings.manage');await limitMutation(u,'counters-change',10,3600000);const x=await body(req);if(!['bills','challans'].includes(x.type))throw new HttpError(400,'Invalid counter');
   const next=Number(x.next);if(!Number.isSafeInteger(next)||next<1||next>1e12)throw new HttpError(400,'Invalid next serial');

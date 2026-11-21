@@ -61,7 +61,7 @@ export async function GET(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function POST(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-create-'+type);const data=sanitize(type,await body(req));
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-create-'+type);const input=await body(req);const data=sanitize(type,input);
   if(data.companyId)await companyExists(data.companyId);
   if(type==='settings'){await db().collection(type).doc('main').set({...data,updatedAt:now(),updatedBy:user.uid},{merge:true});return json({ok:true})}
   const col=db().collection(type);const audit=db().collection('audit');let output;
@@ -71,6 +71,7 @@ export async function POST(req,{params}){
     if(!cs.exists)throw new HttpError(409,'Next '+(type==='bills'?'bill':'challan')+' number is missing. Set it in Settings → Serial numbering using the paper register.');
     const current=Number(cs.data()?.next);
     if(!Number.isSafeInteger(current)||current<1)throw new HttpError(400,'Invalid next number');
+    if(type==='bills'&&input.expectedSerial!=null&&input.expectedSerial!==current)throw new HttpError(409,'The next bill number changed. Review the new number and save again.');
     const id=col.doc();const serial=String(current);
     tx.set(counter,{next:current+1});tx.create(id,{...data,[type==='bills'?'billNo':'challanNo']:serial,createdAt:now(),createdBy:user.uid});
     tx.create(audit.doc(),{action:'create',type,recordId:id.id,at:now(),by:user.uid});
@@ -99,24 +100,34 @@ export async function POST(req,{params}){
 }
 export async function PATCH(req,{params}){
  try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-update-'+type);const input=await body(req);must(input.id,'Record ID required');
-  const ref=db().collection(type).doc(String(input.id));const old=await ref.get();if(!old.exists)throw new HttpError(404,'Record not found');
   if(type==='payments')throw new HttpError(403,'Payments are append-only; use an adjustment entry');
-  if(type==='bills'&&input.action==='post'){
-   await authorize(req,'bills.post');
-   if(old.data().status!=='draft')throw new HttpError(409,'Only drafts can be posted');
-   await ref.update({status:'posted',postedAt:now(),postedBy:user.uid});
-  }else if(type==='bills'&&input.action==='cancel'){
-   await authorize(req,'bills.post');
-   if(old.data().status==='cancelled')throw new HttpError(409,'Already cancelled');
-   await ref.update({status:'cancelled',cancelledAt:now(),cancelledBy:user.uid});
-  }else{
-   if(type==='bills'&&old.data().status!=='draft')throw new HttpError(409,'Posted bills cannot be silently edited');
-   if(type==='challans')throw new HttpError(409,'Issued challans are immutable');
-   const updated=sanitize(type,type==='bills'&&!input.postingDate?{...input,postingDate:old.data().postingDate}:input);
-   if(type==='bills')updated.status='draft';
-   await ref.update({...updated,updatedAt:now(),updatedBy:user.uid});
-  }
-  await db().collection('audit').add({action:input.action||'update',type,recordId:input.id,at:now(),by:user.uid});
+  const action=type==='bills'&&['post','cancel'].includes(input.action)?input.action:'update';
+  if(action!=='update')await authorize(req,'bills.post');
+  const firestore=db();
+  const ref=firestore.collection(type).doc(String(input.id));
+  const audit=firestore.collection('audit').doc();
+  await firestore.runTransaction(async tx=>{
+   const snapshot=await tx.get(ref);
+   if(!snapshot.exists)throw new HttpError(404,'Record not found');
+   const previous=snapshot.data();
+   const at=now();
+   if(action==='post'){
+    if(previous.status!=='draft')throw new HttpError(409,'Only drafts can be posted');
+    tx.update(ref,{status:'posted',postedAt:at,postedBy:user.uid});
+   }else if(action==='cancel'){
+    if(previous.status==='cancelled')throw new HttpError(409,'Already cancelled');
+    tx.update(ref,{status:'cancelled',cancelledAt:at,cancelledBy:user.uid});
+   }else{
+    const updated=sanitize(type,type==='bills'&&!input.postingDate?{...input,postingDate:previous.postingDate}:input);
+    if(updated.companyId&&updated.companyId!==previous.companyId){
+     const company=await tx.get(firestore.collection('companies').doc(updated.companyId));
+     if(!company.exists)throw new HttpError(400,'Unknown company');
+    }
+    if(type==='bills'||type==='challans')delete updated.status;
+    tx.update(ref,{...updated,updatedAt:at,updatedBy:user.uid});
+   }
+   tx.create(audit,{action,type,recordId:input.id,at,by:user.uid});
+  });
   return json({ok:true});
  }catch(e){return handle(e)}
 }

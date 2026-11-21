@@ -10,11 +10,11 @@ import {BillTable,ChallanDocument} from '../../document-layout';
 
 function BillPrint({record:r,company:c}){
  const rows=r.items||[];
- const field=(label,value)=><div className="bill-layout-field"><span>{label}</span><div className="bill-address">{value||''}</div></div>;
+ const field=(label,value)=><div className="bill-layout-field"><span>{label}:</span><div className="bill-address">{value||''}</div></div>;
  return <article className="invoice-paper bill-layout">
   <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
   <div className="bill-layout-meta"><div>
-   {field('Delivery Challan No.',r.challanNo)}
+   {field('D. Challan No.',r.challanNo)}
    {field('Challan Date',dateText(r.challanDate))}
    {field('Order No.',r.orderNo)}
    {field('Order Date',dateText(r.orderDate))}
