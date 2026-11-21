@@ -26,7 +26,7 @@ const asTk=p=>String(Number(p||0)/100);
 const moneyCell=(p)=><span style={{fontVariantNumeric:'tabular-nums'}}>{fmt(p)}</span>;
 const Pill=({value})=><span className={'pill pill-'+String(value||'draft').toLowerCase()}>{value||'draft'}</span>;
 const Field=({label,children,wide=false})=><div className={'field'+(wide?' wide':'')}><label>{label}</label>{children}</div>;
-const Input=({label,type='text',value,onChange,placeholder='',required=false,wide=false,step})=><Field label={label} wide={wide}><input aria-label={label} type={type} step={step} value={value??''} placeholder={placeholder} required={required} onChange={e=>onChange(e.target.value)}/></Field>;
+const Input=({label,type='text',value,onChange,placeholder='',required=false,wide=false,step})=><Field label={label} wide={wide}><input aria-label={label} type={type} onClick={type==='date'?openNativeDatePicker:undefined} step={step} value={value??''} placeholder={placeholder} required={required} onChange={e=>onChange(e.target.value)}/></Field>;
 const Select=({label,value,onChange,items,wide=false,blank='Select'})=><Field label={label} wide={wide}><select aria-label={label} value={value||''} onChange={e=>onChange(e.target.value)}><option value="">{blank}</option>{items.map(x=><option key={x.id||x.value} value={x.id||x.value}>{x.name||x.label}</option>)}</select></Field>;
 const Table=({columns,rows,empty='No records for this selection.'})=><div className="table-scroll"><table className="data-table"><thead><tr>{columns.map((c,i)=><th key={i} className={c.num?'num':''}>{typeof c==='string'?c:c.name}</th>)}</tr></thead><tbody>{rows?.length?rows.map((r,i)=><tr key={r.id||i}>{columns.map((c,j)=><td key={j} className={c.num?'num':''}>{typeof c==='string'?r[c]:typeof c.render==='function'?c.render(r):r[c.key]??'—'}</td>)}</tr>):<tr><td colSpan={columns.length} className="empty-state">{empty}</td></tr>}</tbody></table></div>;
 const Dialog=({title,onClose,children,onSave,busy=false,saveLabel='Save',documentForm=false,error=''})=><div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className={documentForm?"dialog document-dialog":"dialog"} role="dialog" aria-modal="true" aria-label={title||"Delivery challan"}>{title&&<div className="dialog-header"><h2>{title}</h2><button onClick={onClose} aria-label="Close"><Icon name="close"/></button></div>}<form onSubmit={onSave}><div className="dialog-body">{children}</div>{error&&<p className="error-message" role="alert" style={{margin:"0 20px 12px"}}>{error}</p>}<div className="dialog-footer"><button type="button" className="secondary-action" onClick={onClose}>Cancel</button><button type="submit" className="primary-action" disabled={busy}>{busy?'Saving…':saveLabel}</button></div></form></div></div>;
@@ -68,10 +68,19 @@ function SerialNumberForm({label,current,onSave}){
   {error&&<p className="error-message" role="alert">{error}</p>}
  </form>;
 }
+function openNativeDatePicker(event){
+ try{event.currentTarget.showPicker?.()}
+ catch{/* The browser's default date control remains available. */}
+}
 function BillDateInput({label,value,onChange,readOnly}){
  const [draft,setDraft]=useState(()=>billDateText(value));
  const textInput=useRef(null);
- return <div className="bill-date-control"><input ref={textInput} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly}
+ const calendarInput=useRef(null);
+ function openCalendar(){
+  try{calendarInput.current?.showPicker?.()}
+  catch{/* The calendar icon still supports the browser's default picker. */}
+ }
+ return <div className="bill-date-control"><input ref={textInput} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly} onClick={readOnly?undefined:openCalendar}
   value={readOnly?billDateText(value):draft} onChange={event=>{
    const input=event.currentTarget;
    const typed=input.value;
@@ -84,8 +93,8 @@ function BillDateInput({label,value,onChange,readOnly}){
   }}/>
   {!readOnly&&<span className="bill-date-calendar">
    <CalendarDays size={16} aria-hidden="true"/>
-   <input type="date" aria-label={'Choose '+label+' from calendar'} value={parseBillDate(draft)}
-    onClick={event=>{try{event.currentTarget.showPicker?.()}catch{}}}
+   <input ref={calendarInput} type="date" aria-label={'Choose '+label+' from calendar'} value={parseBillDate(draft)}
+    onClick={openCalendar}
     onChange={event=>{
      const next=event.currentTarget.value;
      textInput.current?.setCustomValidity('');
@@ -250,8 +259,8 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
    challanNo:<input aria-label={serialLabel} inputMode="numeric" value={editing?.challanNo??serialValue} placeholder={serialPlaceholder} aria-invalid={existingSerial||undefined} readOnly={!!editing} onChange={event=>setSerialDraft(event.target.value.replace(/\D/g,'').slice(0,13))}/>,
    serialMessage,
    orderNo:<input aria-label="Order number" value={form.orderNo} onChange={e=>change('orderNo',e.target.value)}/>,
-   orderDate:<input aria-label="Order date" type="date" value={form.orderDate} onChange={e=>change('orderDate',e.target.value)}/>,
-   date:<input aria-label="Delivery date" type="date" required value={form.date} onChange={e=>change('date',e.target.value)}/>,
+   orderDate:<input aria-label="Order date" type="date" onClick={openNativeDatePicker} value={form.orderDate} onChange={e=>change('orderDate',e.target.value)}/>,
+   date:<input aria-label="Delivery date" type="date" onClick={openNativeDatePicker} required value={form.date} onChange={e=>change('date',e.target.value)}/>,
    company:<select aria-label="Company" required value={form.companyId} onChange={e=>change('companyId',e.target.value)}>
     <option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
    </select>,
