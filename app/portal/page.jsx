@@ -7,7 +7,8 @@ import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
 import {billDateText,parseBillDate} from '@/lib/bill-date.mjs';
-import {calculateBill,closingBalance,takaInWords} from '@/lib/accounting.mjs';
+import {normalizeBillNumber} from '@/lib/document-serial.mjs';
+import {calculateBill,closingBalance,takaInWords,isAccountedBill} from '@/lib/accounting.mjs';
 import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
 import {BillPrint,BillTable,ChallanDocument} from './document-layout';
 import StaffManagement from './staff-management';
@@ -107,19 +108,18 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  const isBill=kind==='bills';
  const [form,setForm]=useState(()=>documentFormData(editing));
  const [referenceInput,setReferenceInput]=useState('');
- const [referenceBill,setReferenceBill]=useState('');
  const [referenceLoading,setReferenceLoading]=useState(false);
  const [referenceError,setReferenceError]=useState('');
  const [formVersion,setFormVersion]=useState(0);
  async function loadReference(){
-  if(!/^\d+$/.test(referenceInput)||!Number.isSafeInteger(Number(referenceInput))||Number(referenceInput)<1){
+  if(!normalizeBillNumber(referenceInput)){
    setReferenceError('Enter a valid reference bill number.');return;
   }
   setReferenceLoading(true);setReferenceError('');
   try{
    const {item}=await api('/records/bills?referenceBill='+encodeURIComponent(referenceInput));
    setForm(documentFormData(item));
-   setReferenceBill(String(item.billNo));
+   setSerialDraft(String(item.billNo));
    setFormVersion(version=>version+1);
   }catch(error){setReferenceError(error.message)}
   finally{setReferenceLoading(false)}
@@ -135,7 +135,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  const existingSerial=!duplicate&&checkedSerial?.exists;
  const serialMessage=existingSerial?(kind==='bills'?'Bill':'Challan')+' number already exists. Please change the serial number.':'';
  useEffect(()=>{
-  if(duplicate||editing||serialDraft==null||!/^\d+$/.test(serialDraft)||Number(serialDraft)<1)return;
+  if(duplicate||editing||serialDraft==null||(kind==='bills'?!normalizeBillNumber(serialDraft):!/^\d+$/.test(serialDraft)||Number(serialDraft)<1))return;
   let active=true;
   const timeout=window.setTimeout(async()=>{
    try{
@@ -170,19 +170,21 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   if(existingSerial){setSaveError(serialMessage);return}
   if(duplicate){
    if(form.items.length>MAX_DOCUMENT_PRODUCTS){setSaveError('Use at most '+MAX_DOCUMENT_PRODUCTS+' products per document.');return}
-   const number=Number(serialValue);
-   if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(number)||number<1){setSaveError('Enter a valid bill number.');return}
-   if(!company||!billCalc){setSaveError('Select a company and enter valid products before printing.');return}
-   onDuplicatePrint({type:'bills',record:{...payload,...billCalc,billNo:serialValue},company,duplicate:true,referenceBill});
+   const number=normalizeBillNumber(serialValue);
+   if(!number){setSaveError('Enter a valid bill number.');return}
+   if(!company||!billCalc){setSaveError('Select a company and enter valid products before saving.');return}
+   const saved=await api('/records/bills',{method:'POST',body:JSON.stringify({...payload,requestedSerial:number,duplicated:true})});
+   onDuplicatePrint(saved.id);
    onClose();return;
   }
   if(!editing){
    const next=Number(serialValue);
-   if(!/^\d+$/.test(serialValue)||!Number.isSafeInteger(next)||next<1||(serialDraft!==null&&next>1e12)){
+   const billNumber=isBill?normalizeBillNumber(serialValue):null;
+   if(isBill?!billNumber:!/^\d+$/.test(serialValue)||!Number.isSafeInteger(next)||next<1||(serialDraft!==null&&next>1e12)){
     setSaveError('Enter a valid '+(isBill?'bill':'challan')+' number.');return;
    }
    if(serialDraft===null)payload.expectedSerial=next;
-   else payload.requestedSerial=next;
+   else payload.requestedSerial=isBill?billNumber:next;
   }
   if(editing)await api('/records/'+kind,{method:'PATCH',body:JSON.stringify({...payload,id:editing.id})});
   else await api('/records/'+kind,{method:'POST',body:JSON.stringify(payload)});
@@ -191,7 +193,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   setSaveError(err.message);
   if(!editing&&err.message.startsWith('The next serial number changed'))setSerialAttempt(attempt=>attempt+1);
  }finally{setBusy(false)}}
- return <Dialog title={isBill?(duplicate?'Duplicate Bill Print':editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy||referenceLoading} saveLabel={duplicate?'Print':'Save'} error={saveError} documentForm>
+ return <Dialog title={isBill?(duplicate?'Duplicate Bill Print':editing?'Edit bill':'New bill'):null} onClose={onClose} onSave={save} busy={busy||referenceLoading} saveLabel={duplicate?'Save & Print':'Save'} error={saveError} documentForm>
  <div className={isBill?'document-entry-toolbar bill-entry-toolbar':'document-entry-toolbar'}>
   <div className="bill-row-actions">
    {serialError&&!editing&&<button type="button" className="secondary-action" onClick={()=>setSerialAttempt(attempt=>attempt+1)}>Retry next number</button>}
@@ -216,7 +218,6 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  </div>}
  {isBill?<div className="bill-layout" key={formVersion}>
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
-  {duplicate&&referenceBill&&<p>Reference Bill: {referenceBill}</p>}
   <div className="bill-layout-meta">
    <div>
     <BillField label="D. Challan No." value={selectedChallan?.challanNo??form.challanNo} readOnly={!!selectedChallan} onChange={v=>change('challanNo',v)}/>
@@ -226,7 +227,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
     <BillField label="Vendor Code" value={form.vendorCode} onChange={v=>change('vendorCode',v)} note="Incepta only · Optional"/>
    </div>
    <div>
-    <BillField label="Bill No." value={editing?.billNo??serialValue} placeholder={serialPlaceholder} invalid={existingSerial} readOnly={!!editing} onChange={value=>setSerialDraft(value.replace(/\D/g,'').slice(0,13))}/>
+    <BillField label="Bill No." value={editing?.billNo??serialValue} placeholder={serialPlaceholder} invalid={existingSerial} readOnly={!!editing} onChange={value=>setSerialDraft(value.toUpperCase().replace(/[^A-Z0-9/-]/g,'').slice(0,40))}/>
     {serialMessage&&<p className="serial-field-error" role="alert">{serialMessage}</p>}
     <BillField label="Bill Date" type="date" value={form.billDate} onChange={v=>change('billDate',v)}/>
     <BillField label="GR No." value={form.grnNo} onChange={v=>change('grnNo',v)} note="Incepta only"/>
@@ -434,7 +435,12 @@ export default function Portal(){
  }
  const settings={...COMPANY,...(items('settings')[0]||{})};
  const act=(label,edit=null)=>{setEditing(edit);setModal(label);setError('')};
- async function updatePost(item,action){if(!window.confirm(`${action.toUpperCase()} bill #${item.billNo}? Posted/cancelled entries are preserved in audit history.`))return;setBusy(true);try{await api('/records/bills',{method:'PATCH',body:JSON.stringify({id:item.id,action})});await fetchSet('bills');success(`Bill ${action}ed.`)}catch(e){safe(e.message)}finally{setBusy(false)}}
+ async function updateBillStatus(item,status){
+  setBusy(true);
+  try{await api('/records/bills',{method:'PATCH',body:JSON.stringify({id:item.id,action:'status',status})});await fetchSet('bills');success('Bill status updated.')}
+  catch(error){safe(error.message)}
+  finally{setBusy(false)}
+ }
  async function toggleStaff(s){if(!confirm(`${s.active?'Disable':'Enable'} ${s.name}?`))return;try{await api('/staff/'+s.uid,{method:'PATCH',body:JSON.stringify({role:s.role,permissions:s.permissions,active:!s.active})});await fetchSet('staff');success('Staff updated')}catch(e){safe(e.message)}}
  async function createBackup(){setBusy(true);try{await api('/backup',{method:'POST',body:JSON.stringify({action:'backup'})});await fetchSet('backups');success('Encrypted backup uploaded to Google Drive.')}catch(e){safe(e.message)}finally{setBusy(false)}}
  async function restoreBackup(b){if(!confirm('This will MERGE old backup records into current records. Existing matching IDs may be overwritten. Continue?'))return;const confirmation=prompt('Type RESTORE to proceed');if(confirmation!=='RESTORE')return;setBusy(true);try{const r=await api('/backup',{method:'POST',body:JSON.stringify({action:'restore',id:b.id,confirm:'RESTORE'})});await refresh();success(`${r.records} records restored.`)}catch(e){safe(e.message)}finally{setBusy(false)}}
@@ -452,7 +458,7 @@ export default function Portal(){
  const available=NAV.filter(n=>allowed(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&allowed('reports.read')));
  const headingAction={Bills:allowed('bills.write')?'New Bill':null,Challans:allowed('challans.write')?'New Challan':null,Companies:allowed('companies.write')?'New Company':null,Products:allowed('products.write')?'New Product':null,'Payments & AIT':allowed('payments.write')?'Post Payment':null,Documents:allowed('documents.write')?'Upload Document':null,'Staff & Access':null,Backups:allowed('backups.manage')?'Backup Now':null}[screen];
  const headingDesc={Overview:'Your operations at a glance.',Bills:'Create, review and post invoices.',Challans:'Delivery documentation and serial tracking.','Bill Entry':'Excel-style register organised by year and month.',Outstanding:'Company-by-company monthly receivables.','Company Ledger':'Annual ledger with rolling balances.','Payments & AIT':'Company-level receipts, AIT and adjustments.',Companies:'Customers, contacts and opening balances.',Products:'Your reusable product catalogue.',Documents:'Private files securely stored in Google Drive.','Staff & Access':'Manage accounts and exact permissions.',Backups:'Encrypted, restorable Google Drive archives.',Settings:'Company identity and sequential numbering.'}[screen];
- const latestBills=bills.filter(b=>b.status==='posted');
+ const latestBills=bills.filter(isAccountedBill);
  const outstandingTotal=companies.reduce((sum,c)=>sum+Number(c.openingPaisa||0),0)+latestBills.reduce((sum,b)=>sum+b.totalPaisa,0)+payments.reduce((sum,p)=>sum+(p.cylinderPaisa||0)-(p.chequePaisa||0)-(p.aitPaisa||0)-(p.rejectPaisa||0),0);
  const nowMonth=today().slice(0,7),monthlyBills=latestBills.filter(b=>b.postingDate?.startsWith(nowMonth));
  const filterRows=rows=>rows.filter(x=>!query||JSON.stringify(x).toLowerCase().includes(query.toLowerCase()));
@@ -466,7 +472,7 @@ export default function Portal(){
   {screen!=='Staff & Access'&&<div><h1>{screen}</h1><p>{headingDesc}</p></div>}
   <div className="portal-refresh-actions">
    <Action disabled={refreshing} onClick={()=>refresh()}>{refreshing?'Refreshing…':'Refresh'}</Action>
-   {!firstLoad&&screen==='Bills'&&<Action disabled={printing} onClick={()=>act('duplicateBill')}>Duplicate Bill Print</Action>}
+   {!firstLoad&&screen==='Bills'&&allowed('bills.write')&&<Action disabled={printing} onClick={()=>act('duplicateBill')}>Duplicate Bill Print</Action>}
    {!firstLoad&&actionButton()}
   </div>
  </div>
@@ -479,7 +485,7 @@ export default function Portal(){
   <div className="panel-grid"><div className="panel"><h3>Recent bills</h3><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'POSTING DATE',key:'postingDate'},{name:'TOTAL',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>}]} rows={bills.slice(0,8)}/></div><div className="panel"><h3>Operations</h3><div style={{display:'grid',gap:10}}>{[['Bills','Create or post a bill'],['Challans','Document a delivery'],['Outstanding','Review monthly dues'],['Company Ledger','Review annual balances']].filter(x=>available.some(n=>n[0]===x[0])).map(x=><button key={x[0]} className="secondary-action" style={{textAlign:'left',padding:14,display:'flex',justifyContent:'space-between'}} onClick={()=>navTo(x[0])}><span><strong style={{display:'block'}}>{x[0]}</strong><small>{x[1]}</small></span><Icon name="arrow" size={16}/></button>)}</div></div></div>
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
- {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action disabled={printing} onClick={()=>printDocument('bills',r.id)}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
+ {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo+(r.duplicated?' (Duplicated)':'')},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'DUPLICATED',render:r=>r.duplicated?'Yes':'—'},{name:'STATUS',render:r=>allowed('bills.post')&&allowed('bills.write')?<select aria-label={'Status for bill '+r.billNo+(r.duplicated?' (Duplicated)':'')} disabled={busy} value={r.status==='posted'?'handed':r.status||'draft'} onChange={event=>updateBillStatus(r,event.target.value)}><option value="draft">Draft</option><option value="handed">Handed</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select>:<Pill value={r.status==='posted'?'handed':r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}<Action disabled={printing} onClick={()=>printDocument('bills',r.id)}>Print</Action></div>}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
  {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('challans.write')&&<Action onClick={()=>act('challans',r)}>Edit</Action>}<Action disabled={printing} onClick={()=>printDocument('challans',r.id)}>Print</Action></div>}]} rows={filterRows(challans).sort((a,b)=>String(b.challanNo??'').localeCompare(String(a.challanNo??''),undefined,{numeric:true}))}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
@@ -501,7 +507,7 @@ export default function Portal(){
   <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
  </div>}
  </div></main>
- {modal==='duplicateBill'&&<BillForm kind="bills" duplicate companies={companies} products={products} challans={challans} settings={settings} onClose={()=>setModal('')} onDuplicatePrint={model=>{setPrinting(true);setPrintModel(model)}}/>}
+ {modal==='duplicateBill'&&<BillForm kind="bills" duplicate companies={companies} products={products} challans={challans} settings={settings} onClose={()=>setModal('')} onDuplicatePrint={id=>{fetchSet('bills').catch(error=>safe(error.message));success('Duplicate bill saved.');void printDocument('bills',id)}}/>}
  {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
  {modal==='products'?<ProductForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('products')} fail={safe}/>:null}

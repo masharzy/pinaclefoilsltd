@@ -1,5 +1,5 @@
 import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';
-import {firstFreeSerial,serialQuery} from '@/lib/document-serial.mjs';
+import {firstFreeSerial,normalizeBillNumber,originalSerialExists,serialQuery} from '@/lib/document-serial.mjs';
 import {createHash} from 'node:crypto';
 import {limitMutation} from '@/lib/rate-limit';
 import { db } from '@/lib/firebase-admin';
@@ -60,12 +60,12 @@ export async function GET(req,{params}){
   if(check!==null||reference!==null){
    must(check!==null?['bills','challans'].includes(type):type==='bills','Invalid document type');
    await authorize(req,check!==null?spec[type][1]:'bills.read');
-   const number=Number(check??reference);
-   must(Number.isSafeInteger(number)&&number>0,'Invalid serial number');
+   const number=type==='bills'?normalizeBillNumber(check??reference):Number(check);
+   must(type==='bills'?number!==null:Number.isSafeInteger(number)&&number>0,'Invalid serial number');
    const snap=await serialQuery(db().collection(type),type,number).get();
-   if(check!==null)return json({exists:!snap.empty});
-   if(snap.empty)throw new HttpError(404,'Reference bill not found.');
-   const entry=snap.docs[0];
+   if(check!==null)return json({exists:originalSerialExists(snap)});
+   const entry=snap.docs.find(doc=>doc.data().duplicated!==true);
+   if(!entry)throw new HttpError(404,'Bill not found.');
    return json({item:expose(type,entry.id,entry.data())});
   }
   await authorize(req,spec[type][0]);
@@ -81,26 +81,39 @@ export async function POST(req,{params}){
   if(data.companyId)await companyExists(data.companyId);
   if(type==='settings'){await db().collection(type).doc('main').set({...data,updatedAt:now(),updatedBy:user.uid},{merge:true});return json({ok:true})}
   const col=db().collection(type);const audit=db().collection('audit');let output;
+  if(type==='bills'&&input.duplicated===true){
+   const serial=normalizeBillNumber(input.requestedSerial);
+   must(serial,'Enter a valid bill number.');
+   const id=col.doc('duplicate-'+createHash('sha256').update(serial).digest('hex'));
+   await db().runTransaction(async tx=>{
+    if((await tx.get(id)).exists)throw new HttpError(409,'A duplicate bill with this number already exists.');
+    tx.create(id,{...data,billNo:serial,duplicated:true,createdAt:now(),createdBy:user.uid});
+    tx.create(audit.doc(),{action:'create-duplicate',type,recordId:id.id,at:now(),by:user.uid});
+   });
+   return json({id:id.id,serial},201);
+  }
   if(type==='bills'||type==='challans'){
    output=await db().runTransaction(async(tx)=>{
     const counter=db().collection('_counters').doc(type);const cs=await tx.get(counter);
-    const current=cs.exists?Number(cs.data()?.next):null;
-    const custom=input.requestedSerial;
+    const storedNext=cs.data()?.next;
+    const current=storedNext==null?null:Number(storedNext);
+    const custom=input.requestedSerial==null?null:type==='bills'?normalizeBillNumber(input.requestedSerial):input.requestedSerial;
     if(current!==null&&(!Number.isSafeInteger(current)||current<1))throw new HttpError(409,'Invalid next number. Check Settings → Serial numbering.');
-    if(custom!=null&&(!Number.isSafeInteger(custom)||custom<1||custom>1e12))throw new HttpError(400,'Enter a valid serial number.');
+    if(input.requestedSerial!=null&&(type==='bills'?custom===null:!Number.isSafeInteger(custom)||custom<1||custom>1e12))throw new HttpError(400,'Enter a valid serial number.');
     const available=await firstFreeSerial(col,type,current,query=>tx.get(query));
     if(input.expectedSerial!=null&&input.expectedSerial!==available)throw new HttpError(409,'The next serial number changed. Review the new number and save again.');
     const assigned=custom??available;
     if(assigned==null)throw new HttpError(409,'Enter a serial number to start the sequence.');
     const serial=String(assigned);
     const numberField=type==='bills'?'billNo':'challanNo';
-    if(custom!=null&&custom!==available&&!(await tx.get(serialQuery(col,type,assigned))).empty)throw new HttpError(409,'Number '+serial+' already exists. Please change the serial number.');
-    const next=available==null||assigned===available
-     ?await firstFreeSerial(col,type,assigned+1,query=>tx.get(query))
+    if(custom!=null&&String(custom)!==String(available)&&originalSerialExists(await tx.get(serialQuery(col,type,assigned))))throw new HttpError(409,'Number '+serial+' already exists. Please change the serial number.');
+    const numeric=/^\d+$/.test(serial)?Number(serial):null;
+    const next=numeric!=null&&(available==null||numeric===available)
+     ?await firstFreeSerial(col,type,numeric+1,query=>tx.get(query))
      :available;
     const id=col.doc();
     tx.set(counter,{next},{merge:true});
-    tx.create(id,{...data,[numberField]:serial,createdAt:now(),createdBy:user.uid});
+    tx.create(id,{...data,[numberField]:serial,...(type==='bills'?{duplicated:false}:{}),createdAt:now(),createdBy:user.uid});
     tx.create(audit.doc(),{action:'create',type,recordId:id.id,at:now(),by:user.uid});
     return {id:id.id,serial};
    });
@@ -128,7 +141,7 @@ export async function POST(req,{params}){
 export async function PATCH(req,{params}){
  try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-update-'+type);const input=await body(req);must(input.id,'Record ID required');
   if(type==='payments')throw new HttpError(403,'Payments are append-only; use an adjustment entry');
-  const action=type==='bills'&&['post','cancel'].includes(input.action)?input.action:'update';
+  const action=type==='bills'&&['post','cancel','status'].includes(input.action)?input.action:'update';
   if(action!=='update')await authorize(req,'bills.post');
   const firestore=db();
   const ref=firestore.collection(type).doc(String(input.id));
@@ -138,7 +151,10 @@ export async function PATCH(req,{params}){
    if(!snapshot.exists)throw new HttpError(404,'Record not found');
    const previous=snapshot.data();
    const at=now();
-   if(action==='post'){
+   if(action==='status'){
+    must(['draft','handed','paid','cancelled'].includes(input.status),'Invalid bill status');
+    tx.update(ref,{status:input.status,updatedAt:at,updatedBy:user.uid});
+   }else if(action==='post'){
     if(previous.status!=='draft')throw new HttpError(409,'Only drafts can be posted');
     tx.update(ref,{status:'posted',postedAt:at,postedBy:user.uid});
    }else if(action==='cancel'){
@@ -157,7 +173,7 @@ export async function PATCH(req,{params}){
     if(type==='bills'||type==='challans')delete updated.status;
     tx.update(ref,{...updated,updatedAt:at,updatedBy:user.uid});
    }
-   tx.create(audit,{action,type,recordId:input.id,at,by:user.uid});
+   tx.create(audit,{action,type,recordId:input.id,at,by:user.uid,...(action==='status'?{fromStatus:previous.status??'draft',toStatus:input.status}:{})});
   });
   return json({ok:true});
  }catch(e){return handle(e)}

@@ -69,12 +69,11 @@ export function ChallanDocument({record:r,company:c,settings:s={},fields}){
  </article>
 }
 
-export function BillPrint({record:r,company:c,duplicate=false,referenceBill=''}){
+export function BillPrint({record:r,company:c,duplicate=r.duplicated===true}){
  const rows=r.items||[];
  const field=(label,value)=><div className="bill-layout-field"><span>{label}:</span><div className="bill-address">{value||''}</div></div>;
  return <article className="invoice-paper bill-layout document-print">
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
-  {duplicate&&referenceBill&&<p>Reference Bill: {referenceBill}</p>}
   <div className="bill-layout-meta"><div>
    {field('D. Challan No.',r.challanNo)}
    {field('Challan Date',billDateText(r.challanDate))}

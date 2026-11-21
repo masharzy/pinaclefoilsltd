@@ -11,7 +11,8 @@ export async function GET(req){try{
  const firestore=db();
  const entries=await Promise.all(ids.map(async key=>{
   const snapshot=await firestore.collection('_counters').doc(key).get();
-  const current=snapshot.exists?Number(snapshot.data()?.next):null;
+  const storedNext=snapshot.data()?.next;
+  const current=storedNext==null?null:Number(storedNext);
   return [key,await firstFreeSerial(firestore.collection(key),key,current)];
  }));
  return json({items:Object.fromEntries(entries)})}catch(e){return handle(e)}}

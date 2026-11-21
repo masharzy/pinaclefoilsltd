@@ -110,7 +110,7 @@
  .challan-acceptance,.challan-signatures,.challan-stamp-space{break-inside:avoid}
  .challan-signatures{margin-top:13mm}
 }
-@page delivery-challan{size:A4 portrait;margin:13mm}
+@page delivery-challan{size:A4 portrait;margin:63.5mm 13mm 13mm}@page bill-document{size:A4 portrait;margin:63.5mm 13mm 13mm}
 @media print{
  .challan-paper{page:delivery-challan}
  .challan-table .challan-stamp-space td{height:12mm}
@@ -183,8 +183,8 @@
  color:#171717;
  font:11px/1.28 Arial,Helvetica,sans-serif;
 }
-.invoice-paper.bill-layout.document-print{padding:20mm 0 2mm}
-.challan-paper.document-print{padding:6mm 0 2mm}
+.invoice-paper.bill-layout.document-print{padding:0 0 2mm}
+.challan-paper.document-print{padding:0 0 2mm}
 .document-print .bill-layout-meta{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-bottom:3mm}
 .document-print .bill-layout-table,.document-print .challan-table{font-size:11px}
 .document-print .bill-layout-table th,.document-print .bill-layout-table td{padding:1.3mm}
@@ -199,11 +199,18 @@
 .document-print .challan-product-extra,.document-print .challan-batch{margin-top:1mm;overflow-wrap:anywhere}
 .document-print .challan-table .challan-stamp-space td{height:5mm}
 .document-print .challan-acceptance{margin-top:3mm}
-.document-print .bill-layout-signatures,.document-print .challan-signatures{margin:18mm 0 0;break-inside:avoid}
+.document-print .bill-layout-signatures,.document-print .challan-signatures{margin:0;padding-top:8mm;break-inside:avoid}
 .document-print .bill-layout-signatures span,.document-print .challan-signatures>div{min-width:33mm}
 @media print{
  .document-print-container{display:contents}
- .document-print{zoom:var(--document-print-scale,1);break-inside:avoid}
+ .invoice-paper.bill-layout.document-print{page:bill-document}
+ .invoice-paper.bill-layout.document-print,.challan-paper.document-print{
+  display:flex;flex-direction:column;
+  min-height:calc(218.5mm / var(--document-print-scale,1));
+  zoom:var(--document-print-scale,1);break-inside:avoid;
+ }
+ .document-print>*{flex-shrink:0}
+ .document-print .bill-layout-signatures,.document-print .challan-signatures{margin-top:auto}
 }
 
 .brand-mark,.sidebar-top .brand-mark{width:44px;height:36px;flex:0 0 44px;padding:0;background:transparent;overflow:visible}.sidebar-top .brand{font-size:13px}

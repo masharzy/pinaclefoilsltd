@@ -1,7 +1,7 @@
 import {db} from '@/lib/firebase-admin';
 import {authorize,handle,json,HttpError} from '@/lib/security';
 import {canReport,REPORT_ACCESS} from '@/lib/permissions';
-import {ledgerForCompany,closingBalance} from '@/lib/accounting.mjs';
+import {ledgerForCompany,closingBalance,isAccountedBill} from '@/lib/accounting.mjs';
 export const runtime='nodejs';
 const list=async(name)=>{const snap=await db().collection(name).limit(2500).get(); if(snap.size===2500)throw new HttpError(409,`Report exceeds demo limit (${name}); add pagination/aggregations before production`);return snap.docs.map(x=>({id:x.id,...x.data()}))};
 export async function GET(req){
@@ -17,7 +17,7 @@ export async function GET(req){
   const [companies,bills,payments]=await Promise.all(['companies','bills','payments'].map(list));
   const companyName=id=>companies.find(x=>x.id===id)?.name||'Unknown company';
   if(type==='bill-entry'){
-   const items=bills.filter(b=>b.status==='posted'&&b.postingDate?.startsWith(prefix)).sort((a,b)=>Number(a.billNo)-Number(b.billNo)).map(b=>({
+   const items=bills.filter(b=>isAccountedBill(b)&&b.postingDate?.startsWith(prefix)).sort((a,b)=>String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true})).map(b=>({
     billNo:b.billNo,billDate:b.billDate,challanDate:b.challanDate,challanNo:b.challanNo,poNo:b.poNo,
     quantityKg:b.netQuantityKg,rateTkPerKg:b.items?.[0]?.rateTkPerKg,amountPaisa:b.subtotalPaisa,vatPaisa:b.vatPaisa,totalPaisa:b.totalPaisa,wastageKg:b.wastageKg,grandQuantityKg:b.grandQuantityKg,productName:(b.items||[]).map(i=>i.product).join(', '),company:companyName(b.companyId),id:b.id
    }));
@@ -39,7 +39,7 @@ export async function GET(req){
     const old=ledgerForCompany(c,bills,payments,'9999-12-31');
     const pre=ledgerForCompany(c,bills,payments,prev).lines.filter(x=>x.date<prev);
     const opening=pre.length?pre.at(-1).balancePaisa:old.openingPaisa;
-    const bs=bills.filter(b=>b.companyId===c.id&&b.status==='posted'&&b.postingDate?.startsWith(prefix)).reduce((s,b)=>s+b.totalPaisa,0);
+    const bs=bills.filter(b=>b.companyId===c.id&&isAccountedBill(b)&&b.postingDate?.startsWith(prefix)).reduce((s,b)=>s+b.totalPaisa,0);
     const ps=payments.filter(p=>p.companyId===c.id&&p.date?.startsWith(prefix));
     const sum=k=>ps.reduce((s,p)=>s+Number(p[k]||0),0);
     const cheque=sum('chequePaisa'),ait=sum('aitPaisa'),reject=sum('rejectPaisa'),cylinder=sum('cylinderPaisa');
