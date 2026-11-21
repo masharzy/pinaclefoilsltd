@@ -158,3 +158,11 @@
 .bill-layout input[readonly]{background:#f5f6f7}
 .bill-layout input::placeholder{color:#68727c}
 @media print{.bill-layout input,.bill-layout-field select{border:0;padding:0;background:transparent}}
+
+.bill-date-control{display:flex;flex:1;min-width:0}
+.bill-date-control>input{flex:1}
+.bill-date-calendar{position:relative;display:grid;place-items:center;flex:0 0 34px;border:1px solid #b7bec5;border-left:0;background:#fff;color:#344752}
+.bill-date-calendar:focus-within{outline:2px solid #687b87;outline-offset:-2px}
+.bill-date-calendar input{position:absolute;inset:0;height:100%;padding:0;opacity:0;cursor:pointer}
+.bill-date-calendar input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+@media print{.bill-date-calendar{display:none}}

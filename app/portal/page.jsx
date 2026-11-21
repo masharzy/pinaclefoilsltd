@@ -2,6 +2,7 @@
 import {COMPANY} from '@/lib/company';
 import {useEffect,useMemo,useState,useRef} from 'react';
 import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredScreen,SCREEN_CACHE_KEY,SCREEN_RESOURCES,SCREEN_PERMISSIONS,ACCOUNT_REFRESH_TTL,RESOURCE_TTL,REPORT_TTL,PORTAL_REFRESH_INTERVAL} from '@/lib/portal-performance.mjs';
+import {CalendarDays} from 'lucide-react';
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
@@ -67,7 +68,8 @@ function SerialNumberForm({label,current,onSave}){
 }
 function BillDateInput({label,value,onChange,readOnly}){
  const [draft,setDraft]=useState(()=>billDateText(value));
- return <input aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly}
+ const textInput=useRef(null);
+ return <div className="bill-date-control"><input ref={textInput} aria-label={label} type="text" inputMode="numeric" placeholder="DD - MM - YYYY" readOnly={readOnly}
   value={readOnly?billDateText(value):draft} onChange={event=>{
    const input=event.currentTarget;
    const typed=input.value;
@@ -77,11 +79,23 @@ function BillDateInput({label,value,onChange,readOnly}){
    input.setCustomValidity(next&&!iso?'Enter a valid date in DD - MM - YYYY format.':'');
    setDraft(next);
    onChange(iso);
-  }}/>;
+  }}/>
+  {!readOnly&&<span className="bill-date-calendar">
+   <CalendarDays size={16} aria-hidden="true"/>
+   <input type="date" aria-label={'Choose '+label+' from calendar'} value={parseBillDate(draft)}
+    onClick={event=>{try{event.currentTarget.showPicker?.()}catch{}}}
+    onChange={event=>{
+     const next=event.currentTarget.value;
+     textInput.current?.setCustomValidity('');
+     setDraft(billDateText(next));
+     onChange(next);
+    }}/>
+  </span>}
+ </div>;
 }
 
 function BillField({label,type='text',value='',onChange,readOnly=false,note}){
- return <div className="bill-field-group"><label className="bill-layout-field"><span>{label}:</span>{type==='date'?<BillDateInput label={label} value={value} onChange={onChange} readOnly={readOnly}/>:<input aria-label={label} type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/>}</label>
+ return <div className="bill-field-group"><div className="bill-layout-field"><span>{label}:</span>{type==='date'?<BillDateInput label={label} value={value} onChange={onChange} readOnly={readOnly}/>:<input aria-label={label} type={type} value={value??''} readOnly={readOnly} onChange={onChange&&((event)=>onChange(event.target.value))}/>}</div>
  {note&&<small style={{visibility:String(value??'').trim()?'visible':'hidden'}}>{note}</small>}</div>;
 }
 const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',packingDetails:'',grossWeightKg:'',batchNo:''});
