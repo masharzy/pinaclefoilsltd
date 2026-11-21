@@ -43,7 +43,7 @@ export default function StaffManagement({staff=[],currentUser,onRefresh}){
   <div className="pfstaff-heading"><div><span className="pfstaff-eyebrow">PEOPLE / ACCESS CONTROL</span><h2>Staff & permissions</h2><p>Invite staff by their Google email, assign a role, and select exactly which menus and actions they may use.</p></div><button className="pfstaff-primary" type="button" onClick={()=>open()}>+ Invite staff</button></div>
   <div className="pfstaff-stats"><div><span>TEAM MEMBERS</span><strong>{list.filter(s=>!s.pending).length}</strong></div><div><span>PENDING</span><strong>{list.filter(s=>s.pending).length}</strong></div><div><span>ACTIVE</span><strong>{list.filter(s=>!s.pending&&s.active).length}</strong></div></div>
   {message&&<div className="pfstaff-success" role="status">{message}</div>}{error&&!form&&<div className="pfstaff-error" role="alert">{error}</div>}
-  <div className="pfstaff-search"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search name or Google email" aria-label="Search staff"/><button onClick={()=>onRefresh().catch(e=>setError(e.message))}>Refresh</button></div>
+  <div className="pfstaff-search"><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search name or Google email" aria-label="Search staff"/></div>
   <div className="pfstaff-members">{rows.length?rows.map(s=><div key={s.uid} className="pfstaff-member">
    <div className="pfstaff-avatar">{String(s.name||s.email||'?').slice(0,1).toUpperCase()}</div>
    <div className="pfstaff-info"><strong>{s.name||'Staff member'}</strong><small>{s.email||'Email missing'}</small></div>
