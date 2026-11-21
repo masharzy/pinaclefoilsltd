@@ -1,0 +1,32 @@
+name: Preview browser smoke test
+on:
+  push:
+    branches:
+      - fix/portal-stability-session-nav
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependency
+        run: npm install --no-save playwright@1.58.2
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run public page and signed-out portal smoke tests
+        env:
+          SMOKE_URL: https://pinaclefoilsltd-qke62w1z9-mahdyabrarsharzy-7804s-projects.vercel.app
+        run: node tests/preview-ui-smoke.cjs
+      - name: Upload failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-ui-screenshots
+          path: test-results/
+          if-no-files-found: ignore
