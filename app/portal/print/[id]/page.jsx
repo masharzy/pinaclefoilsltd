@@ -12,20 +12,20 @@ function BillPrint({record:r,company:c}){
  const rows=r.items||[];
  const field=(label,value)=><div className="bill-layout-field"><span>{label}</span><div className="bill-address">{value||''}</div></div>;
  return <article className="invoice-paper bill-layout">
-  <h3>Bills Format</h3>
+  <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
   <div className="bill-layout-meta"><div>
    {field('Delivery Challan No.',r.challanNo)}
    {field('Challan Date',dateText(r.challanDate))}
-   {field('Order Date',dateText(r.orderDate||r.poDate))}
-   {field('Order No.',r.orderNo||r.poNo)}
-   {r.vendorCode&&field('Vendor Code',r.vendorCode)}
+   {field('Order No.',r.orderNo)}
+   {field('Order Date',dateText(r.orderDate))}
+   {String(r.vendorCode??'').trim()&&field('Vendor Code',r.vendorCode)}
   </div><div>
    {field('Bill No.',r.billNo)}
-   {field('Date',dateText(r.billDate))}
-   {r.grnNo&&field('GR No.',r.grnNo)}
-   {r.grnDate&&field('GR Date',dateText(r.grnDate))}
+   {field('Bill Date',dateText(r.billDate))}
+   {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
+   {String(r.grnDate??'').trim()&&field('GR Date',dateText(r.grnDate))}
   </div></div>
-  {field('Company Name',c?.name)}
+  {field('MR / MRS / MESSRS',<strong>{c?.name}</strong>)}
   {field('Address',c?.address)}
   <BillTable items={rows} vatPercent={r.vatPercent??15} calculation={r}/>
   {field('Taka in words',takaInWords(r.totalPaisa))}

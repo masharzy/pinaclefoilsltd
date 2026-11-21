@@ -5,8 +5,8 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
  let running=0;
  const format=value=>value==null?'':(value/100).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
  return <table className="bill-layout-table">
-  <colgroup>{[8,24,9,12,10,11,11,15].map((width,i)=><col key={i} style={{width:width+'%'}}/>)}</colgroup>
-  <thead><tr>{['SL No.','Particulars','Qty (kg)','Unit Price','Net Amount','Total','VAT '+vatPercent+'%','Gross Amount'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+  <colgroup>{[8,30,10,12,13,12,15].map((width,i)=><col key={i} style={{width:width+'%'}}/>)}</colgroup>
+  <thead><tr>{['SL No.','Particulars','Quantity (KG)','Unit Price','Net Amount','VAT Amount ('+vatPercent+'%)','Gross Amount'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
   <tbody>{items.map((item,i)=>{
    const net=calculation?.items?.[i]?.amountPaisa;
    const previousVat=Math.round(running*vatPercent/100);
@@ -14,10 +14,10 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
    const vat=net==null?null:Math.round(running*vatPercent/100)-previousVat;
    return <tr key={i}><td>{i+1}</td>
     {renderItem?renderItem(item,i):<><td>{item.product}</td><td>{item.quantityKg}</td><td>{format(Number(item.rateTkPerKg)*100)}</td></>}
-    <td>{format(net)}</td><td>{format(net)}</td><td>{format(vat)}</td><td>{format(net==null?null:net+vat)}</td>
+    <td>{format(net)}</td><td>{format(vat)}</td><td>{format(net==null?null:net+vat)}</td>
    </tr>;
   })}</tbody>
-  <tfoot>{[['Total (Net Amount)',calculation?.subtotalPaisa],['Total VAT ('+vatPercent+'%)',calculation?.vatPaisa],['Grand Total',calculation?.totalPaisa]].map(([label,value])=><tr key={label}><th scope="row" colSpan={7}>{label}</th><td>{format(value)}</td></tr>)}</tfoot>
+  <tfoot>{[['Total',calculation?.subtotalPaisa],['Total VAT ('+vatPercent+'%)',calculation?.vatPaisa],['Grand Total',calculation?.totalPaisa]].map(([label,value])=><tr key={label}><td colSpan={4} aria-hidden="true"/><th scope="row" colSpan={2}>{label}</th><td>{format(value)}</td></tr>)}</tfoot>
  </table>;
 }
 

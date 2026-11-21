@@ -93,15 +93,12 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
  <div className="document-entry-toolbar">
   <div className="bill-row-actions">
    <button type="button" className="secondary-action" disabled={form.items.length>=(isBill?10:40)} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button>
-   <button type="button" className="secondary-action" aria-expanded={referencesOpen} aria-controls="document-references" onClick={()=>setReferencesOpen(open=>!open)}>{isBill?'References and VAT':'PO reference'}</button>
+   <button type="button" className="secondary-action" aria-expanded={referencesOpen} aria-controls="document-references" onClick={()=>setReferencesOpen(open=>!open)}>{isBill?'Bill references':'PO reference'}</button>
    {isBill&&<button type="button" className="secondary-action" disabled={form.items.length<=1} onClick={()=>setForm(f=>({...f,items:f.items.slice(0,-1)}))}>Remove last product</button>}
   </div>
   <div id="document-references" className="bill-options" hidden={!referencesOpen}>
    {isBill?(<div className="form-grid">
     <Select label="LINKED CHALLAN" items={challans.filter(c=>c.companyId===form.companyId)} value={form.challanId} onChange={v=>change('challanId',v)} blank="No linked challan"/>
-    <Input label="VAT %" type="number" step="any" value={form.vatPercent} onChange={v=>change('vatPercent',v)}/>
-    <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
-    <Input label="PO DATE" type="date" value={form.poDate} onChange={v=>change('poDate',v)}/>
     {form.items.map((item,i)=><Input key={i} label={'WASTAGE KG · ITEM '+(i+1)} type="number" step="any" value={item.wastageKg} onChange={v=>rowChange(i,'wastageKg',v)}/>)}
    </div>):(<div className="form-grid">
    <Input label="PO NUMBER" value={form.poNo} onChange={v=>change('poNo',v)}/>
@@ -110,23 +107,23 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   </div>
  </div>
  {isBill?<div className="bill-layout">
-  <h3>Bills Format</h3>
+  <div className="bill-title-row"><h3 className="bill-document-title">Bill</h3></div>
   <div className="bill-layout-meta">
    <div>
     <BillField label="Delivery Challan No." value={selectedChallan?.challanNo??form.challanNo} readOnly={!!selectedChallan} onChange={v=>change('challanNo',v)}/>
     <BillField label="Challan Date" type="date" value={selectedChallan?.date??form.challanDate} readOnly={!!selectedChallan} onChange={v=>change('challanDate',v)}/>
-    <BillField label="Order Date" type="date" value={form.orderDate} onChange={v=>change('orderDate',v)}/>
     <BillField label="Order No." value={form.orderNo} onChange={v=>change('orderNo',v)}/>
+    <BillField label="Order Date" type="date" value={form.orderDate} onChange={v=>change('orderDate',v)}/>
     <BillField label="Vendor Code" value={form.vendorCode} onChange={v=>change('vendorCode',v)} note="Incepta only · Optional"/>
    </div>
    <div>
     <BillField label="Bill No." value={form.billNo||'Assigned on save'} readOnly/>
-    <BillField label="Date" type="date" value={form.billDate} onChange={v=>change('billDate',v)}/>
+    <BillField label="Bill Date" type="date" value={form.billDate} onChange={v=>change('billDate',v)}/>
     <BillField label="GR No." value={form.grnNo} onChange={v=>change('grnNo',v)} note="Incepta only"/>
     <BillField label="GR Date" type="date" value={form.grnDate} onChange={v=>change('grnDate',v)} note="Incepta only"/>
    </div>
   </div>
-  <label className="bill-layout-field"><span>Company Name</span><select required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+  <label className="bill-layout-field bill-company"><span>MR / MRS / MESSRS</span><select aria-label="Company name" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
   <div className="bill-layout-field"><span>Address</span><div className="bill-address">{company?.address||''}</div></div>
   <datalist id="bill-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
   <div className="bill-table-scroll"><BillTable items={form.items} vatPercent={Number(form.vatPercent||0)} calculation={billCalc} renderItem={(item,i)=><>
