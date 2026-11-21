@@ -62,3 +62,8 @@
 @keyframes pfPortalShimmer{to{background-position-x:-220%}}
 @media(max-width:900px){.portal-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.portal-skeleton{animation:none}}
+
+.portal-refresh-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.portal-data-loading{color:#45576a;font-size:13px}
+.portal-data-loading .portal-skeleton-table{margin-top:10px}
+@media(max-width:560px){.portal-refresh-actions{margin-left:0}}

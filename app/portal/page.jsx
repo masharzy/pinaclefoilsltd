@@ -1,7 +1,7 @@
 'use client';
 import {COMPANY} from '@/lib/company';
 import {useEffect,useMemo,useState,useRef} from 'react';
-import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredScreen,SCREEN_CACHE_KEY,SCREEN_RESOURCES,SCREEN_PERMISSIONS,ACCOUNT_REFRESH_TTL,RESOURCE_TTL,REPORT_TTL} from '@/lib/portal-performance.mjs';
+import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredScreen,SCREEN_CACHE_KEY,SCREEN_RESOURCES,SCREEN_PERMISSIONS,ACCOUNT_REFRESH_TTL,RESOURCE_TTL,REPORT_TTL,PORTAL_REFRESH_INTERVAL} from '@/lib/portal-performance.mjs';
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
@@ -165,10 +165,11 @@ function StaffForm({editing,onDone,onClose,fail}){const[f,set]=useState(editing?
 function DocumentForm({companies,onDone,onClose,fail}){const[file,setFile]=useState(null),[companyId,setCompany]=useState(''),[category,setCategory]=useState('challan'),[busy,setBusy]=useState(false);async function save(e){e.preventDefault();if(!file)return fail('Select file');setBusy(true);try{const form=new FormData();form.append('file',file);form.append('companyId',companyId);form.append('category',category);await api('/documents',{method:'POST',body:form});onDone();onClose()}catch(err){fail(err.message)}finally{setBusy(false)}}return <Dialog title="Upload document to Drive" onClose={onClose} onSave={save} busy={busy} saveLabel="Upload"><div className="form-grid"><Field label="DOCUMENT"><input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.docx,.csv" onChange={e=>setFile(e.target.files?.[0])} required/></Field><Select label="RELATED COMPANY" value={companyId} onChange={setCompany} items={companies} blank="Unassigned"/><Select label="CATEGORY" value={category} onChange={setCategory} items={['challan','bill','po','grn','payment','other'].map(x=>({id:x,name:x.toUpperCase()}))}/></div><p className="dashboard-footnote">Files are stored privately on Google Drive; only metadata is kept in Firestore. Max 4 MB per upload in this starter.</p></Dialog>}
 export default function Portal(){
  const [authReady,setReady]=useState(false),[user,setUser]=useState(null),[screen,setScreen]=useState('Overview'),[sidebar,setSidebar]=useState(false);
- const pendingRef=useRef(new Map()),dataRef=useRef({}),fetchedAtRef=useRef(new Map()),reportCacheRef=useRef(new Map()),reportSequenceRef=useRef(0),detailSequenceRef=useRef(0);
- const [cache,setCache]=useState({}),[report,setReport]=useState(null),[year,setYear]=useState(new Date().getFullYear()),[month,setMonth]=useState(new Date().getMonth()+1),[companyId,setCompanyId]=useState('');
- const [selectedOutstanding,setSelectedOutstanding]=useState(''),[outstandingDetail,setOutstandingDetail]=useState(null);
+ const pendingRef=useRef(new Map()),dataRef=useRef({}),fetchedAtRef=useRef(new Map()),reportCacheRef=useRef(new Map()),refreshSequenceRef=useRef(0);
+ const [cache,setCache]=useState({}),[reportData,setReportData]=useState({}),[year,setYear]=useState(new Date().getFullYear()),[month,setMonth]=useState(new Date().getMonth()+1),[companyId,setCompanyId]=useState('');
+ const [selectedOutstanding,setSelectedOutstanding]=useState('');
  const [modal,setModal]=useState(''),[editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[counters,setCounters]=useState({bills:null,challans:null});
+ const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
  const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
  const items=n=>cache[n]?.items||[];
  const companies=items('companies'),bills=items('bills'),challans=items('challans'),products=items('products'),payments=items('payments'),docs=items('documents'),staff=items('staff');
@@ -191,9 +192,41 @@ export default function Portal(){
  }
  const accessForKey={companies:'companies.read',products:'products.read',bills:'bills.read',challans:'challans.read',payments:'payments.read',documents:'documents.read',staff:'staff.manage',backups:'backups.manage',settings:'settings.manage',counters:'settings.manage'};
  function activeKeys(target=screen){return (SCREEN_RESOURCES[target]||[]).filter(key=>allowed(accessForKey[key]));}
- async function refresh(){const names=activeKeys();const results=await Promise.allSettled(names.map(key=>fetchSet(key,{force:true})));
-  const failed=results.map((r,i)=>r.status==='rejected'?names[i]+': '+r.reason.message:null).filter(Boolean);
-  if(failed.length)safe('Some data failed to refresh. '+failed.slice(0,2).join('; '));
+ const keys=activeKeys();
+ const reportType={'Bill Entry':'bill-entry',Outstanding:'outstanding','Company Ledger':'companywise'}[screen];
+ const reportKey=reportType&&(reportType!=='companywise'||companyId)
+  ?new URLSearchParams({type:reportType,year:String(year),month:String(month),companyId}).toString():'';
+ const detailKey=screen==='Outstanding'&&selectedOutstanding
+  ?new URLSearchParams({type:'outstanding-detail',companyId:selectedOutstanding,year:String(year),month:String(month)}).toString():'';
+ const report=reportData[reportKey];
+ const outstandingDetail=reportData[detailKey];
+ const viewKey=JSON.stringify([user?.uid,screen,keys,reportKey,detailKey]);
+ const hasCachedView=keys.every(key=>dataRef.current[key])&&(!reportKey||report);
+ const currentLoad=loadState.key===viewKey?loadState:null;
+ const firstLoad=!hasCachedView&&!currentLoad?.settled;
+ const refreshing=firstLoad||!!currentLoad?.pending;
+
+ function fetchReport(key,force){
+  const cached=reportCacheRef.current.get(key);
+  if(!force&&cached&&Date.now()-cached.at<REPORT_TTL)return Promise.resolve(cached.value);
+  const requestKey='report:'+key;
+  if(pendingRef.current.has(requestKey))return pendingRef.current.get(requestKey);
+  const promise=api('/reports?'+key).then(value=>{
+   reportCacheRef.current.set(key,{value,at:Date.now()});
+   setReportData(data=>({...data,[key]:value}));
+   return value;
+  }).finally(()=>pendingRef.current.delete(requestKey));
+  pendingRef.current.set(requestKey,promise);
+  return promise;
+ }
+ async function refresh(force=true){
+  const sequence=++refreshSequenceRef.current;
+  setLoadState(previous=>({key:viewKey,pending:true,settled:previous.key===viewKey&&previous.settled,error:previous.key===viewKey?previous.error:''}));
+  const requests=[...keys.map(key=>fetchSet(key,{force})),...[reportKey,detailKey].filter(Boolean).map(key=>fetchReport(key,force))];
+  const results=await Promise.allSettled(requests);
+  if(sequence!==refreshSequenceRef.current)return;
+  const failure=results.find(result=>result.status==='rejected');
+  setLoadState({key:viewKey,pending:false,settled:true,error:failure?'Refresh failed. '+(failure.reason?.message||'Try again.'):''});
  }
  useEffect(()=>{
    let alive=true;let unsubscribe=()=>{};
@@ -251,42 +284,18 @@ export default function Portal(){
  },[]);
  useEffect(()=>{
   if(!user)return;
-  const keys=activeKeys(screen);
-  if(!keys.length)return;
-  Promise.allSettled(keys.map(key=>fetchSet(key,{force:false}))).then(results=>{
-    const failed=results.map((r,i)=>r.status==='rejected'?keys[i]+': '+r.reason.message:null).filter(Boolean);
-    if(failed.length)safe('Could not load '+failed.slice(0,2).join('; '));
-  });
- },[user?.uid,screen]);
+  void refresh(false);
+  return()=>{refreshSequenceRef.current++};
+ },[viewKey]);
  useEffect(()=>{
-  if(!user||!['Bill Entry','Outstanding','Company Ledger'].includes(screen))return;
-  if(!allowed('reports.read')&&!allowed(({ 'Bill Entry':'billentry.read',Outstanding:'outstanding.read','Company Ledger':'ledger.read'})[screen]))return;
-  const type={'Bill Entry':'bill-entry',Outstanding:'outstanding','Company Ledger':'companywise'}[screen];
-  if(type==='companywise'&&!companyId)return;
-  const qs=new URLSearchParams({type,year:String(year),month:String(month),companyId});
-  const key=qs.toString(),cached=reportCacheRef.current.get(key);
-  const sequence=++reportSequenceRef.current;
-  if(cached)setReport(cached.value);else setReport(null);
-  if(cached&&Date.now()-cached.at<REPORT_TTL)return;
-  api('/reports?'+key).then(data=>{
-   reportCacheRef.current.set(key,{value:data,at:Date.now()});
-   if(sequence===reportSequenceRef.current)setReport(data);
-  }).catch(e=>{if(sequence===reportSequenceRef.current){if(!cached)setReport(null);safe(e.message)}});
-  return()=>{reportSequenceRef.current++};
- },[user?.uid,screen,year,month,companyId,cache.bills,cache.payments]);
- useEffect(()=>{
-  let cancelled=false;
-  if(!user||screen!=='Outstanding'||!selectedOutstanding)return;
-  const key=new URLSearchParams({type:'outstanding-detail',companyId:selectedOutstanding,year:String(year),month:String(month)}).toString();
-  const cached=reportCacheRef.current.get(key);
-  if(cached)setOutstandingDetail(cached.value);else setOutstandingDetail(null);
-  if(cached&&Date.now()-cached.at<REPORT_TTL)return;
-  api('/reports?'+key).then(r=>{
-   reportCacheRef.current.set(key,{value:r,at:Date.now()});
-   if(!cancelled)setOutstandingDetail(r);
-  }).catch(e=>{if(!cancelled){if(!cached)setOutstandingDetail(null);safe(e.message)}});
-  return()=>{cancelled=true};
- },[user?.uid,screen,selectedOutstanding,year,month,cache.bills,cache.payments]);
+  if(!user||modal||busy)return;
+  function update(){
+   if(document.visibilityState==='visible')void refresh();
+  }
+  const interval=window.setInterval(update,PORTAL_REFRESH_INTERVAL);
+  document.addEventListener('visibilitychange',update);
+  return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',update)};
+ },[viewKey,modal,busy]);
  function navTo(name){setScreen(name);try{window.sessionStorage.setItem(SCREEN_CACHE_KEY,name)}catch{}setSidebar(false);setError('');setNotice('');setQuery('');setEditing(null);setModal('')}
  async function logoutPortal(){
   try{await fetch('/api/session',{method:'DELETE',credentials:'same-origin',headers:{'X-PF-Request':'1'}})}catch{}
@@ -324,15 +333,23 @@ export default function Portal(){
  const label=SEP[n[0]];const show=i===0||label!==SEP[available[i-1][0]];
  return <div key={n[0]}>{show&&<div className="sidebar-label">{label}</div>}<div className="sidebar-menu"><button className={screen===n[0]?'active':''} onClick={()=>navTo(n[0])}><Icon name={n[2]} size={16}/>{n[0]}</button></div></div>})}</div><div className="sidebar-bottom"><p>PRIVATE WORKSPACE</p><p>Secured by Firebase Auth & server RBAC</p></div></aside>
  <main className="portal-main"><header className="portal-top"><div className="breadcrumb"><button className="mobile-trigger" onClick={()=>setSidebar(!sidebar)} aria-label="Menu"><Icon name="menu"/></button> Workspace / <strong style={{color:'#344f3c'}}>{screen}</strong></div><div className="user-menu"><span>{user.name||user.email} · {user.role}</span><button onClick={logoutPortal}>Sign out</button></div></header>
- <div className="portal-body">{screen!=='Staff & Access'&&<div className="page-heading"><div><h1>{screen}</h1><p>{headingDesc}</p></div>{actionButton()}</div>}
+ <div className="portal-body"><div className="page-heading">
+  {screen!=='Staff & Access'&&<div><h1>{screen}</h1><p>{headingDesc}</p></div>}
+  <div className="portal-refresh-actions">
+   <Action disabled={refreshing} onClick={()=>refresh()}>{refreshing?'Refreshing…':'Refresh'}</Action>
+   {!firstLoad&&actionButton()}
+  </div>
+ </div>
+ {currentLoad?.error&&<p className="error-message" role="alert">{currentLoad.error}</p>}
  {error&&<div className="error-message" role="alert">{error} <button onClick={()=>setError('')} style={{float:'right',border:0,background:'transparent'}}>×</button></div>}
  {notice&&<div className="notice-message">{notice} <button onClick={()=>setNotice('')} style={{float:'right',border:0,background:'transparent'}}>×</button></div>}
+ {firstLoad?<div role="status" className="portal-data-loading"><span>Loading {screen}…</span><div className="portal-skeleton portal-skeleton-table" aria-hidden="true"/></div>:<div aria-busy={refreshing}>
  {screen==='Overview'&&<>
   <div className="overview-grid"><div className="stat-card"><div className="label">THIS MONTH · BILLED</div><strong>{fmt(monthlyBills.reduce((s,b)=>s+b.totalPaisa,0))}</strong><span>Posted sales invoices</span></div><div className="stat-card"><div className="label">TOTAL OUTSTANDING</div><strong>{fmt(outstandingTotal)}</strong><span>Across all companies</span></div><div className="stat-card"><div className="label">CHEQUE COLLECTIONS</div><strong>{fmt(payments.reduce((s,p)=>s+p.chequePaisa,0))}</strong><span>All recorded receipts</span></div><div className="stat-card"><div className="label">ACTIVE COMPANIES</div><strong>{companies.filter(x=>x.active!==false).length}</strong><span>Customers in directory</span></div></div>
   <div className="panel-grid"><div className="panel"><h3>Recent bills</h3><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'POSTING DATE',key:'postingDate'},{name:'TOTAL',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>}]} rows={bills.slice(0,8)}/></div><div className="panel"><h3>Operations</h3><div style={{display:'grid',gap:10}}>{[['Bills','Create or post a bill'],['Challans','Document a delivery'],['Outstanding','Review monthly dues'],['Company Ledger','Review annual balances']].filter(x=>available.some(n=>n[0]===x[0])).map(x=><button key={x[0]} className="secondary-action" style={{textAlign:'left',padding:14,display:'flex',justifyContent:'space-between'}} onClick={()=>navTo(x[0])}><span><strong style={{display:'block'}}>{x[0]}</strong><small>{x[1]}</small></span><Icon name="arrow" size={16}/></button>)}</div></div></div>
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
- {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/><Action onClick={()=>fetchSet('bills')}>Refresh</Action></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{r.status==='draft'&&allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id,'_blank')}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills)}/></div>}
+ {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{r.status==='draft'&&allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}{r.status==='draft'&&allowed('bills.post')&&<Action onClick={()=>updatePost(r,'post')}>Post</Action>}<Action onClick={()=>window.open('/portal/print/'+r.id,'_blank')}>Print</Action>{r.status==='posted'&&allowed('bills.post')&&<button className="danger-action" onClick={()=>updatePost(r,'cancel')}>Void</button>}</div>}]} rows={filterRows(bills)}/></div>}
  {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'',render:r=><Action onClick={()=>window.open('/portal/print/'+r.id+'?type=challans','_blank')}>Print</Action>}]} rows={filterRows(challans)}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
@@ -340,9 +357,9 @@ export default function Portal(){
  {screen==='Bill Entry'&&<div className="data-card"><ReportNav year={year} setYear={setYear} month={month} setMonth={setMonth}/><Table columns={[
   {name:'BILL NO',key:'billNo'},{name:'BILL DATE',key:'billDate'},{name:'DATE OF CHALLAN',key:'challanDate'},{name:'CHALLAN NO',key:'challanNo'},{name:'PO NO',key:'poNo'},{name:'NET QTY KG',key:'quantityKg',num:true},{name:'RATE / KG',key:'rateTkPerKg',num:true},{name:'BILL AMOUNT',render:r=>fmt(r.amountPaisa),num:true},{name:'VAT',render:r=>fmt(r.vatPaisa),num:true},{name:'TOTAL AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'WASTAGE KG',key:'wastageKg',num:true},{name:'GRAND TOTAL KG',key:'grandQuantityKg',num:true},{name:'PRODUCT NAME',key:'productName'},{name:'COMPANY',key:'company'}
  ]} rows={report?.type==='bill-entry'?report.items:[]}/><div className="toolbar" style={{marginTop:20}}><Action onClick={()=>csvDownload(report?.items||[],[{name:'Bill No',key:'billNo'},{name:'Bill Date',key:'billDate'},{name:'Challan No',key:'challanNo'},{name:'Company',key:'company'},{name:'Total in paisa',key:'totalPaisa'}],`bill-entry-${year}-${month}`)}>Export CSV</Action></div><p className="dashboard-footnote">14-column report modelled on the uploaded Bill Entry 2026 workbook. VAT header is indicative; each bill retains its actual rate.</p></div>}
- {screen==='Outstanding'&&<div className="data-card"><ReportNav year={year} setYear={setYear} month={month} setMonth={setMonth}/><Table columns={[{name:'COMPANY',render:r=><button className="secondary-action" onClick={()=>{setSelectedOutstanding(r.companyId);setOutstandingDetail(null)}}>{r.company}</button>},{name:'PREVIOUS',render:r=>fmt(r.previousPaisa),num:true},{name:'BILLS (+)',render:r=>fmt(r.billsPaisa),num:true},{name:'CHEQUE (−)',render:r=>fmt(r.chequePaisa),num:true},{name:'AIT (−)',render:r=>fmt(r.aitPaisa),num:true},{name:'REJECT (−)',render:r=>fmt(r.rejectPaisa),num:true},{name:'CYLINDER (+)',render:r=>fmt(r.cylinderPaisa),num:true},{name:'CLOSING',render:r=><strong>{fmt(r.closingPaisa)}</strong>,num:true}]} rows={report?.type==='outstanding'?report.items:[]}/><p className="dashboard-footnote">Company-wise monthly report. Select a company to open its monthly sheet. Previous balance carries forward from earlier posted entries.</p>
-  <div className="outstanding-detail"><div className="toolbar"><strong>COMPANY MONTHLY SHEET</strong><select value={selectedOutstanding} onChange={e=>{setSelectedOutstanding(e.target.value);setOutstandingDetail(null)}}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-  {selectedOutstanding&&(!outstandingDetail?<p>Loading monthly company records…</p>:<><h3>{outstandingDetail.company} · {month}/{year}</h3><div className="report-summary"><div><small>PREVIOUS MONTH CLOSING</small><strong>{fmt(outstandingDetail.openingPaisa)}</strong></div><div><small>THIS MONTH CLOSING</small><strong>{fmt(outstandingDetail.closingPaisa)}</strong></div></div><Table columns={[{name:'DATE',key:'date'},{name:'ENTRY',key:'type'},{name:'REFERENCE',key:'number'},{name:'BILL (+)',render:r=>r.type==='bill'?fmt(r.deltaPaisa):'—',num:true},{name:'CHEQUE (−)',render:r=>r.chequePaisa?fmt(r.chequePaisa):'—',num:true},{name:'AIT (−)',render:r=>r.aitPaisa?fmt(r.aitPaisa):'—',num:true},{name:'REJECT (−)',render:r=>r.rejectPaisa?fmt(r.rejectPaisa):'—',num:true},{name:'CYLINDER (+)',render:r=>r.cylinderPaisa?fmt(r.cylinderPaisa):'—',num:true},{name:'BALANCE',render:r=>fmt(r.balancePaisa),num:true}]} rows={outstandingDetail.items}/></>)}
+ {screen==='Outstanding'&&<div className="data-card"><ReportNav year={year} setYear={setYear} month={month} setMonth={setMonth}/><Table columns={[{name:'COMPANY',render:r=><button className="secondary-action" onClick={()=>{setSelectedOutstanding(r.companyId)}}>{r.company}</button>},{name:'PREVIOUS',render:r=>fmt(r.previousPaisa),num:true},{name:'BILLS (+)',render:r=>fmt(r.billsPaisa),num:true},{name:'CHEQUE (−)',render:r=>fmt(r.chequePaisa),num:true},{name:'AIT (−)',render:r=>fmt(r.aitPaisa),num:true},{name:'REJECT (−)',render:r=>fmt(r.rejectPaisa),num:true},{name:'CYLINDER (+)',render:r=>fmt(r.cylinderPaisa),num:true},{name:'CLOSING',render:r=><strong>{fmt(r.closingPaisa)}</strong>,num:true}]} rows={report?.type==='outstanding'?report.items:[]}/><p className="dashboard-footnote">Company-wise monthly report. Select a company to open its monthly sheet. Previous balance carries forward from earlier posted entries.</p>
+  <div className="outstanding-detail"><div className="toolbar"><strong>COMPANY MONTHLY SHEET</strong><select value={selectedOutstanding} onChange={e=>{setSelectedOutstanding(e.target.value)}}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+  {selectedOutstanding&&(!outstandingDetail?<p role="status">{currentLoad?.error?'Monthly company records could not be loaded.':'Loading monthly company records…'}</p>:<><h3>{outstandingDetail.company} · {month}/{year}</h3><div className="report-summary"><div><small>PREVIOUS MONTH CLOSING</small><strong>{fmt(outstandingDetail.openingPaisa)}</strong></div><div><small>THIS MONTH CLOSING</small><strong>{fmt(outstandingDetail.closingPaisa)}</strong></div></div><Table columns={[{name:'DATE',key:'date'},{name:'ENTRY',key:'type'},{name:'REFERENCE',key:'number'},{name:'BILL (+)',render:r=>r.type==='bill'?fmt(r.deltaPaisa):'—',num:true},{name:'CHEQUE (−)',render:r=>r.chequePaisa?fmt(r.chequePaisa):'—',num:true},{name:'AIT (−)',render:r=>r.aitPaisa?fmt(r.aitPaisa):'—',num:true},{name:'REJECT (−)',render:r=>r.rejectPaisa?fmt(r.rejectPaisa):'—',num:true},{name:'CYLINDER (+)',render:r=>r.cylinderPaisa?fmt(r.cylinderPaisa):'—',num:true},{name:'BALANCE',render:r=>fmt(r.balancePaisa),num:true}]} rows={outstandingDetail.items}/></>)}
   </div><Action onClick={()=>csvDownload(report?.items||[],[{name:'Company',key:'company'},{name:'Previous (paisa)',key:'previousPaisa'},{name:'Bills',key:'billsPaisa'},{name:'Cheque',key:'chequePaisa'},{name:'AIT',key:'aitPaisa'},{name:'Reject',key:'rejectPaisa'},{name:'Cylinder',key:'cylinderPaisa'},{name:'Closing',key:'closingPaisa'}],`outstanding-${year}-${month}`)}>Export CSV</Action></div>}
  {screen==='Company Ledger'&&<div className="data-card"><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>{report?.type==='companywise'&&<><div className="report-summary"><div><small>PREVIOUS / OPENING</small><strong>{fmt(report.openingPaisa)}</strong></div><div><small>YEAR</small><strong>{year}</strong></div><div><small>CLOSING</small><strong>{fmt(report.closingPaisa)}</strong></div></div><Table columns={[{name:'DATE',key:'date'},{name:'MONTH',render:r=>new Date(r.date+'T00:00:00Z').toLocaleString('en-US',{month:'long',timeZone:'UTC'})},{name:'TYPE',key:'type'},{name:'REFERENCE',key:'number'},{name:'CHANGE',render:r=>fmt(r.deltaPaisa),num:true},{name:'RUNNING BALANCE',render:r=><strong>{fmt(r.balancePaisa)}</strong>,num:true}]} rows={report.items}/><div style={{marginTop:20}}><Action onClick={()=>csvDownload(report.items,[{name:'Date',key:'date'},{name:'Type',key:'type'},{name:'Reference',key:'number'},{name:'Delta (paisa)',key:'deltaPaisa'},{name:'Balance (paisa)',key:'balancePaisa'}],`company-${companyId}-${year}`)}>Export CSV</Action></div></>}</div>}
  {screen==='Documents'&&<div className="data-card"><Table columns={[{name:'NAME',key:'name'},{name:'TYPE',key:'category'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'SIZE',render:r=>(r.size/1024).toFixed(0)+' KB'},{name:'UPLOADED',render:r=>String(r.createdAt||'').slice(0,10)},{name:'',render:r=><Action onClick={()=>getDocument(r)}>Download</Action>}]} rows={docs}/></div>}
@@ -352,6 +369,7 @@ export default function Portal(){
   <SerialNumberForm label="Next Bill No." current={counters.bills} onSave={next=>counterChange('bills',next)}/>
   <SerialNumberForm label="Next Challan No." current={counters.challans} onSave={next=>counterChange('challans',next)}/>
   <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
+ </div>}
  </div></main>
  {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal);success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
