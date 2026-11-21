@@ -4,11 +4,9 @@ import {useParams} from 'next/navigation';
 import {onAuthStateChanged} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {challanDate as dateText} from '@/lib/challan-format.mjs';
+import {takaInWords} from '@/lib/accounting.mjs';
 import {BillTable,ChallanDocument} from '../../document-layout';
 
-const small=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
-const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
-function words(x){x=Math.floor(Math.abs(Number(x)||0));if(x<20)return small[x];if(x<100)return tens[Math.floor(x/10)]+(x%10?' '+words(x%10):'');if(x<1000)return words(Math.floor(x/100))+' Hundred'+(x%100?' '+words(x%100):'');if(x<1e6)return words(Math.floor(x/1000))+' Thousand'+(x%1000?' '+words(x%1000):'');if(x<1e7)return words(Math.floor(x/1e6))+' Million'+(x%1e6?' '+words(x%1e6):'');return words(Math.floor(x/1e7))+' Crore'+(x%1e7?' '+words(x%1e7):'')}
 
 function BillPrint({record:r,company:c}){
  const rows=r.items||[];
@@ -30,7 +28,7 @@ function BillPrint({record:r,company:c}){
   {field('Company Name',c?.name)}
   {field('Address',c?.address)}
   <BillTable items={rows} vatPercent={r.vatPercent??15} calculation={r}/>
-  {field('Taka in words',r.amountWords||words(Math.floor(r.totalPaisa/100))+' Taka '+(r.totalPaisa%100?words(r.totalPaisa%100)+' Paisa ':'')+'Only.')}
+  {field('Taka in words',takaInWords(r.totalPaisa))}
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
  </article>;
 }

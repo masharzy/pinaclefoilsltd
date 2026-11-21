@@ -5,7 +5,7 @@ import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredS
 import {onAuthStateChanged,signOut} from 'firebase/auth';
 import {firebaseClient,api} from '@/lib/firebase-client';
 import {Brand,Icon} from '../components';
-import {calculateBill,closingBalance} from '@/lib/accounting.mjs';
+import {calculateBill,closingBalance,takaInWords} from '@/lib/accounting.mjs';
 import {BillTable,ChallanDocument} from './document-layout';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
@@ -72,7 +72,7 @@ const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',p
 function BillForm({kind,companies,challans,products,editing,onClose,onDone,settings}){
  const isBill=kind==='bills';const [form,setForm]=useState(editing?{
   ...editing,items:(editing.items||[]).map(i=>({product:i.product,quantityKg:String(i.quantityKg),wastageKg:String(i.wastageKg||0),rateTkPerKg:String(i.rateTkPerKg||0),packingDetails:i.packingDetails||'',grossWeightKg:i.grossWeightKg??'',batchNo:i.batchNo||''}))
- }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',amountWords:'',vatChallanNo:'',notes:''});
+ }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',notes:''});
  const [busy,setBusy]=useState(false);
  const [saveError,setSaveError]=useState('');
  const change=(name,v)=>setForm(f=>({...f,[name]:v}));
@@ -114,7 +114,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
    <td><input aria-label={'Quantity '+(i+1)} type="number" step="any" min="0" required value={item.quantityKg} onChange={e=>rowChange(i,'quantityKg',e.target.value)}/></td>
    <td><input aria-label={'Unit price '+(i+1)} type="number" step="any" min="0" required value={item.rateTkPerKg} onChange={e=>rowChange(i,'rateTkPerKg',e.target.value)}/></td>
   </>}/></div>
-  <BillField label="Taka in words" value={form.amountWords} onChange={v=>change('amountWords',v)}/>
+  <div className="bill-layout-field"><span>Taka in words</span><output className="bill-address" aria-label="Taka in words">{takaInWords(billCalc?.totalPaisa)}</output></div>
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
   <div className="bill-row-actions"><button type="button" className="secondary-action" disabled={form.items.length>=10} onClick={()=>setForm(f=>({...f,items:[...f.items,lineDefault()]}))}>Add product</button><button type="button" className="secondary-action" disabled={form.items.length<=1} onClick={()=>setForm(f=>({...f,items:f.items.slice(0,-1)}))}>Remove last product</button></div>
   <details className="bill-options"><summary>References and VAT</summary>

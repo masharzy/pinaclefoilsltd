@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {limitMutation} from '@/lib/rate-limit';
 import { db } from '@/lib/firebase-admin';
 import { authorize,handle,json,body,sameOrigin,HttpError } from '@/lib/security';
-import {calculateBill,parseTaka} from '@/lib/accounting.mjs';
+import {calculateBill,parseTaka,takaInWords} from '@/lib/accounting.mjs';
 import {validChallanItems} from '@/lib/challan-format.mjs';
 import {encryptField,decryptField} from '@/lib/crypto';
 import {txt,safeDate,now} from '@/lib/helpers';
@@ -34,7 +34,7 @@ const sanitize=(type,x)=>{
   let calc;
   try{calc=calculateBill(x.items||[],Number(x.vatPercent??15))}
   catch(error){throw new HttpError(400,error.message)}
-  return {...calc,companyId:txt(x.companyId,128),billDate,postingDate:safeDate(x.postingDate)?x.postingDate:(billDate||todayInDhaka()),challanId:txt(x.challanId,128),challanNo:txt(x.challanNo,80),challanDate:safeDate(x.challanDate)?x.challanDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',grnNo:txt(x.grnNo,80),grnDate:safeDate(x.grnDate)?x.grnDate:'',vendorCode:txt(x.vendorCode,120),amountWords:txt(x.amountWords,400),vatPercent:Number(x.vatPercent??15),notes:txt(x.notes,400),status:'draft'};
+  return {...calc,companyId:txt(x.companyId,128),billDate,postingDate:safeDate(x.postingDate)?x.postingDate:(billDate||todayInDhaka()),challanId:txt(x.challanId,128),challanNo:txt(x.challanNo,80),challanDate:safeDate(x.challanDate)?x.challanDate:'',poNo:txt(x.poNo,80),poDate:safeDate(x.poDate)?x.poDate:'',orderNo:txt(x.orderNo,80),orderDate:safeDate(x.orderDate)?x.orderDate:'',grnNo:txt(x.grnNo,80),grnDate:safeDate(x.grnDate)?x.grnDate:'',vendorCode:txt(x.vendorCode,120),amountWords:takaInWords(calc.totalPaisa),vatPercent:Number(x.vatPercent??15),notes:txt(x.notes,400),status:'draft'};
  }
  if(type==='payments'){
   must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Date required');
