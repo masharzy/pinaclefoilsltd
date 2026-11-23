@@ -139,7 +139,7 @@ const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',p
 function documentFormData(editing){return editing?{
   ...editing,items:(editing.items||[]).map(i=>({product:i.product,quantityKg:String(i.quantityKg),wastageKg:String(i.wastageKg||0),rateTkPerKg:String(i.rateTkPerKg||0),packingDetails:i.packingDetails||'',grossWeightKg:i.grossWeightKg??'',batchNo:i.batchNo||''}))
  }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',notes:''}}
-function BillForm({kind,companies,challans,products,editing,onClose,onDone,settings,duplicate=false,onDuplicatePrint}){
+function BillForm({kind,companies,challans,products,editing,onClose,onDone,duplicate=false,onDuplicatePrint}){
  const isBill=kind==='bills';
  const [form,setForm]=useState(()=>documentFormData(editing));
  const [referenceInput,setReferenceInput]=useState('');
@@ -281,7 +281,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,setti
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
  </div>:<>
   <datalist id="challan-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
-  <ChallanDocument record={form} company={company} settings={settings} fields={{
+  <ChallanDocument record={form} company={company} fields={{
    challanNo:<input aria-label={serialLabel} inputMode="numeric" value={editing?.challanNo??serialValue} placeholder={serialPlaceholder} aria-invalid={existingSerial||undefined} readOnly={!!editing} onChange={event=>setSerialDraft(event.target.value.replace(/\D/g,'').slice(0,13))}/>,
    serialMessage,
    orderNo:<input aria-label="Order number" value={form.orderNo} onChange={e=>change('orderNo',e.target.value)}/>,
@@ -542,8 +542,8 @@ export default function Portal(){
   <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
  </div>}
  </div></main>
- {modal==='duplicateBill'&&<BillForm kind="bills" duplicate companies={companies} products={products} challans={challans} settings={settings} onClose={()=>setModal('')} onDuplicatePrint={id=>{fetchSet('bills').catch(error=>safe(error.message));success('Duplicate bill saved.');void printDocument('bills',id)}}/>}
- {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} settings={settings} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
+ {modal==='duplicateBill'&&<BillForm kind="bills" duplicate companies={companies} products={products} challans={challans} onClose={()=>setModal('')} onDuplicatePrint={id=>{fetchSet('bills').catch(error=>safe(error.message));success('Duplicate bill saved.');void printDocument('bills',id)}}/>}
+ {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
  {modal==='products'?<ProductForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('products')} fail={safe}/>:null}
  {modal==='payments'?<PaymentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('payments')} fail={safe}/>:null}

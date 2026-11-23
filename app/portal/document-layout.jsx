@@ -1,6 +1,5 @@
 import {billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
-import {COMPANY} from '@/lib/company';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
 
 export function BillTable({items,vatPercent,calculation,renderItem}){
@@ -23,26 +22,14 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
  </table>;
 }
 
-export function ChallanDocument({record:r,company:c,settings:s={},fields}){
- // The sample's letterhead is a fallback only until actual company identity is saved in Settings.
- const companyName=s.companyName||COMPANY.companyName;
- const tagline=s.tagline||COMPANY.tagline;
- const address=s.officeAddress||COMPANY.officeAddress;
- const phone=s.phone||COMPANY.phone;
+export function ChallanDocument({record:r,company:c,fields}){
  return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"}>
-  <header className="challan-letterhead">
-   <img src="/pinacle-logo.png" className="challan-logo" alt="Pinnacle Foils mark"/>
-   <div className="challan-company">
-    <h1>{companyName}</h1>
-    <p>{tagline}</p><p>{address}</p><p>Mobile: {phone}</p>
-   </div>
-  </header>
   <div className="challan-heading">
-   <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.</span>{fields?.orderNo??<b>{r.orderNo||r.poNo||''}</b>}</div><div className="challan-inline"><span>DATE:</span>{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
+   <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
-   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{fields?.challanNo??<b>{r.challanNo}</b>}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
+   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{fields?.challanNo??r.challanNo}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
   </div>
-  <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> {fields?.company??<strong>{c?.name||''}</strong>}</div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
+  <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> {fields?.company??(c?.name||'')}</div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
   <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
   <table className="challan-table">
    <colgroup><col style={{width:'10%'}}/><col style={{width:'71%'}}/><col style={{width:'19%'}}/></colgroup>
@@ -86,7 +73,7 @@ export function BillPrint({record:r,company:c,duplicate=r.duplicated===true}){
    {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
    {String(r.grnDate??'').trim()&&field('GR Date',billDateText(r.grnDate))}
   </div></div>
-  {field('MR / MRS / MESSRS',<strong>{c?.name}</strong>)}
+  {field('MR / MRS / MESSRS',c?.name)}
   {field('Address',c?.address)}
   <BillTable items={rows} vatPercent={r.vatPercent??15} calculation={r}/>
   {field('Taka in words',takaInWords(r.totalPaisa))}
