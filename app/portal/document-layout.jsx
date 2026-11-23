@@ -2,6 +2,9 @@ import {billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
 
+const quantityFormat=new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
+const formatQuantity=value=>value==null||value===''?'':quantityFormat.format(value);
+
 export function BillTable({items,vatPercent,calculation,renderItem}){
  let running=0;
  const format=value=>value==null?'':(value/100).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -14,23 +17,23 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
    running+=net??0;
    const vat=net==null?null:Math.round(running*vatPercent/100)-previousVat;
    return <tr key={i}><td>{i+1}</td>
-    {renderItem?renderItem(item,i):<><td>{item.product}</td><td>{item.quantityKg}</td><td>{format(Number(item.rateTkPerKg)*100)}</td></>}
+    {renderItem?renderItem(item,i):<><td>{item.product}</td><td>{formatQuantity(item.quantityKg)}</td><td>{format(Number(item.rateTkPerKg)*100)}</td></>}
     <td>{format(net)}</td><td>{format(vat)}</td><td>{format(net==null?null:net+vat)}</td>
    </tr>;
   })}</tbody>
-  <tfoot>{[['Total',calculation?.subtotalPaisa],['Total VAT ('+vatPercent+'%)',calculation?.vatPaisa],['Grand Total',calculation?.totalPaisa]].map(([label,value])=><tr key={label}><td colSpan={4} aria-hidden="true"/><th scope="row" colSpan={2}>{label}</th><td>{format(value)}</td></tr>)}</tfoot>
+  <tfoot>{[['Total (Net Amount)',calculation?.subtotalPaisa],['Total VAT ('+vatPercent+'%)',calculation?.vatPaisa],['Total Amount Including VAT ('+vatPercent+'%)',calculation?.totalPaisa]].map(([label,value])=><tr key={label}><td colSpan={3} aria-hidden="true"/><th scope="row" colSpan={3}>{label}</th><td>{format(value)}</td></tr>)}</tfoot>
  </table>;
 }
 
 export function ChallanDocument({record:r,company:c,fields}){
  return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"}>
   <div className="challan-heading">
-   <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
+   <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{' '}{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{' '}{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
-   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{fields?.challanNo??r.challanNo}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{fields?.date??dateText(r.date)}</div></div>
+   <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{' '}{fields?.challanNo??r.challanNo}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{' '}{fields?.date??dateText(r.date)}</div></div>
   </div>
-  <div className="challan-customer"><div><span>MR/MRS/MESSERS:</span> {fields?.company??(c?.name||'')}</div><div><span>ADDRESS:</span> {c?.address||''}</div></div>
-  <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
+  <div className="challan-customer"><div><span>Name of client:</span>{' '}{fields?.company??<strong className="document-client-name">{c?.name}</strong>}</div><div><span>Address:</span> {c?.address||''}</div></div>
+  <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{' '}{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
   <table className="challan-table">
    <colgroup><col style={{width:'10%'}}/><col style={{width:'71%'}}/><col style={{width:'19%'}}/></colgroup>
    <thead><tr><th>SL NO.</th><th>PARTICULARS</th><th>QUANTITY</th></tr></thead>
@@ -46,7 +49,7 @@ export function ChallanDocument({record:r,company:c,fields}){
       </div>}
       {(controls||item.batchNo)&&<div className="challan-batch">{controls?.batch??('Batch No. '+item.batchNo)}</div>}
      </td>
-     <td>{controls?.quantity??weight(item.quantityKg)}</td>
+     <td>{controls?.quantity??(item.quantityKg==null||item.quantityKg===''?'':`${formatQuantity(item.quantityKg)} Kg.`)}</td>
     </tr>;
    })}
    <tr className="challan-stamp-space" aria-label="Space reserved for customer's received stamp"><td></td><td></td><td></td></tr></tbody>
@@ -58,7 +61,7 @@ export function ChallanDocument({record:r,company:c,fields}){
 
 export function BillPrint({record:r,company:c,duplicate=r.duplicated===true}){
  const rows=r.items||[];
- const field=(label,value)=><div className="bill-layout-field"><span>{label}:</span><div className="bill-address">{value||''}</div></div>;
+ const field=(label,value)=><div className="bill-print-field"><strong>{label}:</strong>{' '}{value}</div>;
  return <article className="invoice-paper bill-layout document-print">
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
   <div className="bill-layout-meta"><div>
@@ -73,10 +76,10 @@ export function BillPrint({record:r,company:c,duplicate=r.duplicated===true}){
    {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
    {String(r.grnDate??'').trim()&&field('GR Date',billDateText(r.grnDate))}
   </div></div>
-  {field('MR / MRS / MESSRS',c?.name)}
+  {field('Name of client',<strong>{c?.name}</strong>)}
   {field('Address',c?.address)}
   <BillTable items={rows} vatPercent={r.vatPercent??15} calculation={r}/>
-  {field('Taka in words',takaInWords(r.totalPaisa))}
+  <div className="bill-amount-in-words"><strong>Taka in words: {takaInWords(r.totalPaisa)}</strong></div>
   <div className="bill-layout-signatures"><span>Received by</span><span>Authorised Signature</span></div>
  </article>;
 }

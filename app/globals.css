@@ -193,7 +193,13 @@
 .document-print .challan-left-meta,.document-print .challan-right-meta,.document-print .challan-customer,.document-print .challan-vat-reference{font-size:16px}
 .document-print .challan-heading{margin:3mm 0 3mm}
 .document-print .challan-title{font-size:18px;padding:4px 12px}
-.document-print .challan-customer>div{grid-template-columns:minmax(110px,22%) minmax(0,1fr)}
+.document-print .challan-customer>div{display:block;line-height:1.28}
+.document-print .challan-customer .document-client-name{font-weight:700}
+.document-print .challan-left-meta,.document-print .challan-right-meta{line-height:1.28;overflow-wrap:anywhere}
+.bill-print-field{overflow-wrap:anywhere}
+.bill-amount-in-words{font-size:18px;margin-top:4px;overflow-wrap:anywhere}
+.bill-layout-table tbody td:nth-child(3),.challan-table tbody td:last-child{text-align:center}
+.bill-layout-table tbody td:nth-child(3) input,.challan-edit .challan-table tbody td:last-child input{text-align:center}
 .document-print .challan-table .challan-product-row td{padding:1.4mm 1.8mm}
 .document-print .challan-product-extra,.document-print .challan-batch{margin-top:1mm;overflow-wrap:anywhere}
 .document-print .challan-table .challan-stamp-space td{height:5mm}
