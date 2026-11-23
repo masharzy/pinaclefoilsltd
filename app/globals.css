@@ -180,17 +180,17 @@
  border:0;
  box-shadow:none;
  color:#171717;
- font:12px/1.28 Arial,Helvetica,sans-serif;
+ font:16px/1.28 Arial,Helvetica,sans-serif;
 }
 .invoice-paper.bill-layout.document-print{padding:0 0 2mm}
 .challan-paper.document-print{padding:0 0 2mm}
 .document-print .bill-layout-meta{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin-bottom:3mm}
-.document-print .bill-layout-table,.document-print .challan-table{font-size:12px}
+.document-print .bill-layout-table,.document-print .challan-table{font-size:16px}
 .document-print .bill-layout-table th,.document-print .bill-layout-table td{padding:1.3mm}
 .document-print .challan-letterhead{grid-template-columns:17mm minmax(0,1fr) 17mm;min-height:22mm}
 .document-print .challan-logo{width:17mm;height:15mm}
 .document-print .challan-company h1{font-size:25px}
-.document-print .challan-left-meta,.document-print .challan-right-meta,.document-print .challan-customer,.document-print .challan-vat-reference{font-size:12px}
+.document-print .challan-left-meta,.document-print .challan-right-meta,.document-print .challan-customer,.document-print .challan-vat-reference{font-size:16px}
 .document-print .challan-heading{margin:3mm 0 3mm}
 .document-print .challan-title{font-size:18px;padding:4px 12px}
 .document-print .challan-customer>div{grid-template-columns:minmax(110px,22%) minmax(0,1fr)}
