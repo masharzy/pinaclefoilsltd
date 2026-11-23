@@ -1,6 +1,7 @@
 import {billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
+import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';
 
 const quantityFormat=new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const formatQuantity=value=>value==null||value===''?'':quantityFormat.format(value);
@@ -20,7 +21,8 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
     {renderItem?renderItem(item,i):<><td>{item.product}</td><td>{formatQuantity(item.quantityKg)}</td><td>{format(Number(item.rateTkPerKg)*100)}</td></>}
     <td>{format(net)}</td><td>{format(vat)}</td><td>{format(net==null?null:net+vat)}</td>
    </tr>;
-  })}</tbody>
+  })}
+  {!renderItem&&items.length<MAX_DOCUMENT_PRODUCTS&&<tr className="bill-fill-row" aria-hidden="true" style={{height:`calc(var(--bill-row-height,8mm) * ${MAX_DOCUMENT_PRODUCTS-items.length})`}}>{[0,1,2,3,4,5,6].map(i=><td key={i}/>)}</tr>}</tbody>
   <tfoot>{[['Total (Net Amount)',calculation?.subtotalPaisa],['Total VAT ('+vatPercent+'%)',calculation?.vatPaisa],['Total Amount Including VAT ('+vatPercent+'%)',calculation?.totalPaisa]].map(([label,value])=><tr key={label}><td colSpan={3} aria-hidden="true"/><th scope="row" colSpan={3}>{label}</th><td>{format(value)}</td></tr>)}</tfoot>
  </table>;
 }
@@ -32,7 +34,7 @@ export function ChallanDocument({record:r,company:c,fields}){
    <div className="challan-title">CHALLAN</div>
    <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{' '}{fields?.challanNo??r.challanNo}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{' '}{fields?.date??dateText(r.date)}</div></div>
   </div>
-  <div className="challan-customer"><div><span>Name of client:</span>{' '}{fields?.company??<strong className="document-client-name">{c?.name}</strong>}</div><div><span>Address:</span> {c?.address||''}</div></div>
+  <div className="challan-customer"><div><span>Name of Client:</span>{' '}{fields?.company??<strong className="document-client-name">{c?.name}</strong>}</div><div><span>Address:</span> {c?.address||''}</div></div>
   <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{' '}{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
   <table className="challan-table">
    <colgroup><col style={{width:'10%'}}/><col style={{width:'71%'}}/><col style={{width:'19%'}}/></colgroup>
@@ -52,6 +54,7 @@ export function ChallanDocument({record:r,company:c,fields}){
      <td>{controls?.quantity??(item.quantityKg==null||item.quantityKg===''?'':`${formatQuantity(item.quantityKg)} Kg.`)}</td>
     </tr>;
    })}
+   {!fields&&(r.items||[]).length<MAX_DOCUMENT_PRODUCTS&&<tr className="challan-fill-row" aria-hidden="true" style={{height:`calc(var(--challan-row-height,17mm) * ${MAX_DOCUMENT_PRODUCTS-(r.items||[]).length})`}}><td/><td/><td/></tr>}
    <tr className="challan-stamp-space" aria-label="Space reserved for customer's received stamp"><td></td><td></td><td></td></tr></tbody>
   </table>
   <div className="challan-acceptance">Received the above materials in good condition.</div>
@@ -76,7 +79,7 @@ export function BillPrint({record:r,company:c,duplicate=r.duplicated===true}){
    {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
    {String(r.grnDate??'').trim()&&field('GR Date',billDateText(r.grnDate))}
   </div></div>
-  {field('Name of client',<strong>{c?.name}</strong>)}
+  {field('Name of Client',<strong>{c?.name}</strong>)}
   {field('Address',c?.address)}
   <BillTable items={rows} vatPercent={r.vatPercent??15} calculation={r}/>
   <div className="bill-amount-in-words"><strong>Taka in words: {takaInWords(r.totalPaisa)}</strong></div>

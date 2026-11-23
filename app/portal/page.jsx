@@ -269,7 +269,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,dupli
     <BillField label="GR Date" type="date" value={form.grnDate} onChange={v=>change('grnDate',v)} note="Incepta only"/>
    </div>
   </div>
-  <label className="bill-layout-field bill-company"><span>Name of client:</span><select aria-label="Name of client" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+  <label className="bill-layout-field bill-company"><span>Name of Client:</span><select aria-label="Name of Client" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
   <div className="bill-layout-field"><span>Address:</span><div className="bill-address">{company?.address||''}</div></div>
   <datalist id="bill-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
   <div className="bill-table-scroll"><BillTable items={form.items} vatPercent={Number(form.vatPercent||0)} calculation={billCalc} renderItem={(item,i)=><>
