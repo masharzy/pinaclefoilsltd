@@ -10,6 +10,7 @@ import {normalizeBillNumber} from '@/lib/document-serial.mjs';
 import {calculateBill,closingBalance,takaInWords,isAccountedBill} from '@/lib/accounting.mjs';
 import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
 import {BillPrint,BillTable,ChallanDocument} from './document-layout';
+import {documentToPdf,documentFileName} from '@/lib/document-pdf.mjs';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
 const NAV=[
@@ -317,6 +318,9 @@ export default function Portal(){
  const printRef=useRef(null);
  const [printModel,setPrintModel]=useState(null);
  const [printing,setPrinting]=useState(false);
+ const [previewModel,setPreviewModel]=useState(null),[pdfModel,setPdfModel]=useState(null),[pdfBusy,setPdfBusy]=useState(false),[uploading,setUploading]=useState(false);
+ const [drive,setDrive]=useState(null);
+ const previewRef=useRef(null),pdfRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
  const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
  const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
  const items=n=>cache[n]?.items||[];
@@ -449,6 +453,80 @@ export default function Portal(){
   try{setPrintModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
   catch(error){setPrinting(false);safe(error.message)}
  }
+ const documentsLoaded=!!user&&['Bills','Challans'].includes(screen)&&allowed('documents.read');
+ useEffect(()=>{if(documentsLoaded)fetchSet('documents',{force:false}).catch(()=>{})},[documentsLoaded,screen]);
+ async function previewDocument(type,id){
+  try{setPreviewModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
+  catch(error){safe(error.message)}
+ }
+ async function pdfDocument(type,id){
+  setPdfBusy(true);
+  try{setPdfModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
+  catch(error){setPdfBusy(false);safe(error.message)}
+ }
+ useEffect(()=>{
+  if(!pdfModel)return;
+  let active=true;
+  (async()=>{
+   try{
+    await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+    await documentToPdf(pdfRef.current?.querySelector('.document-print'),documentFileName(pdfModel.type,pdfModel.record));
+   }catch(error){if(active)safe(error.message||'PDF could not be created.')}
+   finally{if(active){setPdfModel(null);setPdfBusy(false)}}
+  })();
+  return()=>{active=false};
+ },[pdfModel]);
+ async function downloadPreviewPdf(){
+  setPdfBusy(true);
+  try{await documentToPdf(previewRef.current?.querySelector('.document-print'),documentFileName(previewModel.type,previewModel.record))}
+  catch(error){safe(error.message||'PDF could not be created.')}
+  finally{setPdfBusy(false)}
+ }
+ useEffect(()=>{
+  const result=new URLSearchParams(window.location.search).get('drive');
+  if(!result)return;
+  try{window.sessionStorage.setItem(SCREEN_CACHE_KEY,'Settings')}catch{}
+  window.history.replaceState(null,'',window.location.pathname);
+  if(result==='connected')success('Google Drive connected. The Bills, Challans, Documents and Backups folders are ready.');
+  else safe(result==='denied'?'Google Drive connection was cancelled.':'Google Drive connection failed. Please try again.');
+ },[]);
+ useEffect(()=>{if(user&&screen==='Settings'&&allowed('settings.manage'))api('/drive').then(setDrive).catch(e=>safe(e.message))},[user,screen]);
+ async function connectDrive(){
+  setBusy(true);
+  try{const {url}=await api('/drive',{method:'POST',body:JSON.stringify({action:'connect'})});window.location.assign(url)}
+  catch(e){safe(e.message);setBusy(false)}
+ }
+ async function disconnectDrive(){
+  if(!confirm('Disconnect Google Drive? Files already in Drive stay there, but new uploads and backups stop until you connect again.'))return;
+  setBusy(true);
+  try{await api('/drive',{method:'POST',body:JSON.stringify({action:'disconnect'})});setDrive(await api('/drive'));success('Google Drive disconnected.')}
+  catch(e){safe(e.message)}finally{setBusy(false)}
+ }
+ function chooseSignedCopy(type,record){signedTargetRef.current={type,record};if(signedInputRef.current){signedInputRef.current.value='';signedInputRef.current.click()}}
+ async function uploadSignedCopy(event){
+  const file=event.target.files?.[0],target=signedTargetRef.current;
+  if(!file||!target)return;
+  if(file.size>4_000_000){safe('File too large (4 MB max). Scan at lower quality or use PDF.');return}
+  setUploading(true);
+  try{
+   const form=new FormData();form.append('file',file);form.append('companyId',target.record.companyId||'');
+   form.append('category',target.type==='bills'?'bill':'challan');form.append('refType',target.type);form.append('refId',target.record.id);
+   await api('/documents',{method:'POST',body:form});
+   await fetchSet('documents');success('Signed copy uploaded.');
+  }catch(error){safe(error.message)}
+  finally{setUploading(false);signedTargetRef.current=null}
+ }
+ function documentActions(type,r,canEdit){
+  const signed=canEdit&&allowed('documents.read')?docs.filter(d=>d.refType===type&&d.refId===r.id):[];
+  return <div className="action-pair">
+   {canEdit&&<Action onClick={()=>act(type,r)}>Edit</Action>}
+   <Action disabled={printing} onClick={()=>printDocument(type,r.id)}>Print</Action>
+   {canEdit&&<Action onClick={()=>previewDocument(type,r.id)}>Preview</Action>}
+   {canEdit&&<Action disabled={pdfBusy} onClick={()=>pdfDocument(type,r.id)}>PDF</Action>}
+   {canEdit&&allowed('documents.write')&&<Action disabled={uploading} onClick={()=>chooseSignedCopy(type,r)}>Upload</Action>}
+   {signed.length>0&&<Action onClick={()=>getDocument(signed[0])}>{'Signed ('+signed.length+')'}</Action>}
+  </div>;
+ }
  useEffect(()=>{
   if(!printModel)return;
   let active=true;
@@ -491,7 +569,7 @@ export default function Portal(){
  if(!authReady)return <div className="portal-shell"><aside className="portal-sidebar" aria-hidden="true"><div className="sidebar-top"><Brand/></div><div className="portal-skeleton-menu"/></aside><main className="portal-main"><header className="portal-top"><div className="portal-skeleton portal-skeleton-title"/></header><div className="portal-body"><div className="portal-skeleton portal-skeleton-heading"/><div className="portal-skeleton-grid">{[1,2,3,4].map(i=><div key={i} className="portal-skeleton portal-skeleton-card"/>)}</div><div className="portal-skeleton portal-skeleton-table"/></div></main></div>;
  if(!user)return <div style={{padding:45}}><p>{error||'Access denied.'}</p><a href="/login">Return to login</a></div>;
  const available=NAV.filter(n=>allowed(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&allowed('reports.read')));
- const headingAction={Bills:allowed('bills.write')?'New Bill':null,Challans:allowed('challans.write')?'New Challan':null,Companies:allowed('companies.write')?'New Company':null,Products:allowed('products.write')?'New Product':null,'Payments & AIT':allowed('payments.write')?'Post Payment':null,Documents:allowed('documents.write')?'Upload Document':null,'Staff & Access':null,Backups:allowed('backups.manage')?'Backup Now':null}[screen];
+ const headingAction={Bills:allowed('bills.write')||allowed('bills.create')?'New Bill':null,Challans:allowed('challans.write')||allowed('challans.create')?'New Challan':null,Companies:allowed('companies.write')?'New Company':null,Products:allowed('products.write')?'New Product':null,'Payments & AIT':allowed('payments.write')?'Post Payment':null,Documents:allowed('documents.write')?'Upload Document':null,'Staff & Access':null,Backups:allowed('backups.manage')?'Backup Now':null}[screen];
  const headingDesc={Overview:'Your operations at a glance.',Bills:'Create, review and post invoices.',Challans:'Delivery documentation and serial tracking.','Bill Entry':'Excel-style register organised by year and month.',Outstanding:'Company-by-company monthly receivables.','Company Ledger':'Annual ledger with rolling balances.','Payments & AIT':'Company-level receipts, AIT and adjustments.',Companies:'Customers, contacts and opening balances.',Products:'Your reusable product catalogue.',Documents:'Private files securely stored in Google Drive.','Staff & Access':'Manage accounts and exact permissions.',Backups:'Encrypted, restorable Google Drive archives.',Settings:'Company identity and sequential numbering.'}[screen];
  const latestBills=bills.filter(isAccountedBill);
  const outstandingTotal=companies.reduce((sum,c)=>sum+Number(c.openingPaisa||0),0)+latestBills.reduce((sum,b)=>sum+b.totalPaisa,0)+payments.reduce((sum,p)=>sum+(p.cylinderPaisa||0)-(p.chequePaisa||0)-(p.aitPaisa||0)-(p.rejectPaisa||0),0);
@@ -520,8 +598,8 @@ export default function Portal(){
   <div className="panel-grid"><div className="panel"><h3>Recent bills</h3><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'POSTING DATE',key:'postingDate'},{name:'TOTAL',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>}]} rows={bills.slice(0,8)}/></div><div className="panel"><h3>Operations</h3><div style={{display:'grid',gap:10}}>{[['Bills','Create or post a bill'],['Challans','Document a delivery'],['Outstanding','Review monthly dues'],['Company Ledger','Review annual balances']].filter(x=>available.some(n=>n[0]===x[0])).map(x=><button key={x[0]} className="secondary-action" style={{textAlign:'left',padding:14,display:'flex',justifyContent:'space-between'}} onClick={()=>navTo(x[0])}><span><strong style={{display:'block'}}>{x[0]}</strong><small>{x[1]}</small></span><Icon name="arrow" size={16}/></button>)}</div></div></div>
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
- {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo+(r.duplicated?' (Duplicated)':'')},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=>allowed('bills.post')&&allowed('bills.write')?<select aria-label={'Status for bill '+r.billNo+(r.duplicated?' (Duplicated)':'')} disabled={busy} value={r.status==='posted'?'handed':r.status||'draft'} onChange={event=>updateBillStatus(r,event.target.value)}><option value="draft">Draft</option><option value="handed">Handed</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select>:<Pill value={r.status==='posted'?'handed':r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('bills.write')&&<Action onClick={()=>act('bills',r)}>Edit</Action>}<Action disabled={printing} onClick={()=>printDocument('bills',r.id)}>Print</Action></div>}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
- {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=><div className="action-pair">{allowed('challans.write')&&<Action onClick={()=>act('challans',r)}>Edit</Action>}<Action disabled={printing} onClick={()=>printDocument('challans',r.id)}>Print</Action></div>}]} rows={filterRows(challans).sort((a,b)=>String(b.challanNo??'').localeCompare(String(a.challanNo??''),undefined,{numeric:true}))}/></div>}
+ {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo+(r.duplicated?' (Duplicated)':'')},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=>allowed('bills.post')&&allowed('bills.write')?<select aria-label={'Status for bill '+r.billNo+(r.duplicated?' (Duplicated)':'')} disabled={busy} value={r.status==='posted'?'handed':r.status||'draft'} onChange={event=>updateBillStatus(r,event.target.value)}><option value="draft">Draft</option><option value="handed">Handed</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select>:<Pill value={r.status==='posted'?'handed':r.status}/>},{name:'ACTIONS',render:r=>documentActions('bills',r,allowed('bills.write'))}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
+ {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=>documentActions('challans',r,allowed('challans.write'))}]} rows={filterRows(challans).sort((a,b)=>String(b.challanNo??'').localeCompare(String(a.challanNo??''),undefined,{numeric:true}))}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
  {screen==='Payments & AIT'&&<div className="data-card"><div className="toolbar"><input placeholder="Search payment" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'REFERENCE',key:'reference'},{name:'CHEQUE',render:r=>fmt(r.chequePaisa),num:true},{name:'AIT',render:r=>fmt(r.aitPaisa),num:true},{name:'REJECT',render:r=>fmt(r.rejectPaisa),num:true},{name:'CYLINDER',render:r=>fmt(r.cylinderPaisa),num:true}]} rows={filterRows(payments)}/></div>}
@@ -536,7 +614,15 @@ export default function Portal(){
  {screen==='Documents'&&<div className="data-card"><Table columns={[{name:'NAME',key:'name'},{name:'TYPE',key:'category'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'SIZE',render:r=>(r.size/1024).toFixed(0)+' KB'},{name:'UPLOADED',render:r=>String(r.createdAt||'').slice(0,10)},{name:'',render:r=><Action onClick={()=>getDocument(r)}>Download</Action>}]} rows={docs}/></div>}
  {screen==='Staff & Access'&&<StaffManagement staff={staff} currentUser={user} onRefresh={()=>fetchSet('staff')}/>}
   {screen==='Backups'&&<div className="data-card"><p className="small-note">Scheduled daily at 01:00 Asia/Dhaka (19:00 UTC). Each archive is AES-256-GCM encrypted before upload. Drive integration requires private OAuth or Shared Drive credentials.</p><Table columns={[{name:'BACKUP',key:'name'},{name:'CREATED',key:'createdAt'},{name:'SOURCE',key:'source'},{name:'SIZE',render:r=>((r.bytes||0)/1024).toFixed(0)+' KB'},{name:'',render:r=><div className="action-pair"><Action onClick={()=>previewBackup(r)}>Preview</Action>{user.role==='owner'&&<button className="danger-action" onClick={()=>restoreBackup(r)}>Restore</button>}</div>}]} rows={items('backups')}/><p className="dashboard-footnote">Restore is owner-only and merges archived records; review current entries before restoring. Keep encryption key separately backed up.</p></div>}
- {screen==='Settings'&&<div className="panel-grid"><div className="data-card"><h3>Company details</h3><form key={JSON.stringify(settings)} onSubmit={submitSettings} className="form-grid"><Field label="REGISTERED COMPANY NAME"><input name="companyName" defaultValue={settings.companyName||''}/></Field><Field label="TAGLINE"><input name="tagline" defaultValue={settings.tagline||''}/></Field><Field label="BENGALI COMPANY NAME"><input name="companyNameBn" defaultValue={settings.companyNameBn||''}/></Field><Field label="INDUSTRY"><input name="industry" defaultValue={settings.industry||''}/></Field><Field label="REGISTRATION NUMBER"><input name="registrationNo" defaultValue={settings.registrationNo||''}/></Field><Field label="LICENSE NUMBER"><input name="licenseNo" defaultValue={settings.licenseNo||''}/></Field><Field label="FACTORY CLASS"><input name="factoryClass" defaultValue={settings.factoryClass||''}/></Field><Field label="BUSINESS PHONE"><input name="phone" defaultValue={settings.phone||''}/></Field><Field label="BUSINESS EMAIL"><input name="email" defaultValue={settings.email||''}/></Field><Field label="OFFICE ADDRESS" wide><textarea name="officeAddress" defaultValue={settings.officeAddress||''}/></Field><Field label="DEFAULT VAT %"><input name="vatPercent" type="number" step="any" defaultValue={settings.vatPercent??15}/></Field><div className="wide"><button type="submit" disabled={busy} className="primary-action">Save company details</button></div></form></div><div className="data-card"><h3>Serial numbering</h3>
+ {screen==='Settings'&&<div className="panel-grid"><div className="data-card"><h3>Company details</h3><form key={JSON.stringify(settings)} onSubmit={submitSettings} className="form-grid"><Field label="REGISTERED COMPANY NAME"><input name="companyName" defaultValue={settings.companyName||''}/></Field><Field label="TAGLINE"><input name="tagline" defaultValue={settings.tagline||''}/></Field><Field label="BENGALI COMPANY NAME"><input name="companyNameBn" defaultValue={settings.companyNameBn||''}/></Field><Field label="INDUSTRY"><input name="industry" defaultValue={settings.industry||''}/></Field><Field label="REGISTRATION NUMBER"><input name="registrationNo" defaultValue={settings.registrationNo||''}/></Field><Field label="LICENSE NUMBER"><input name="licenseNo" defaultValue={settings.licenseNo||''}/></Field><Field label="FACTORY CLASS"><input name="factoryClass" defaultValue={settings.factoryClass||''}/></Field><Field label="BUSINESS PHONE"><input name="phone" defaultValue={settings.phone||''}/></Field><Field label="BUSINESS EMAIL"><input name="email" defaultValue={settings.email||''}/></Field><Field label="OFFICE ADDRESS" wide><textarea name="officeAddress" defaultValue={settings.officeAddress||''}/></Field><Field label="DEFAULT VAT %"><input name="vatPercent" type="number" step="any" defaultValue={settings.vatPercent??15}/></Field><div className="wide"><button type="submit" disabled={busy} className="primary-action">Save company details</button></div></form></div><div className="data-card"><h3>Google Drive</h3>
+  {!drive?<p className="small-note">Loading…</p>:<>
+   <p className="small-note">{drive.connected?<>Connected as <strong>{drive.email||'Google account'}</strong>.</>:drive.legacy?'Using the Drive credentials set on the server. Connect here to manage folders from the app.':'Not connected. Bill and challan signed copies and backups need a Google Drive.'}</p>
+   {drive.connected&&<p className="small-note">Folders: Pinnacle Foils ERP / {drive.folders.join(', ')}</p>}
+   {!drive.configured&&<p className="error-message">The server needs GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET. In Google Cloud add this Authorized redirect URI: {drive.redirectUri}</p>}
+   <div className="toolbar"><Action primary disabled={busy||!drive.configured} onClick={connectDrive}>{drive.connected?'Reconnect Google Drive':'Connect Google Drive'}</Action>{drive.connected&&<Action disabled={busy} onClick={disconnectDrive}>Disconnect</Action>}</div>
+   <p className="dashboard-footnote">The app can only see the folders and files it creates. Uploaded files are encrypted before they reach Drive, so open them from this app.</p>
+  </>}
+ </div><div className="data-card"><h3>Serial numbering</h3>
   <SerialNumberForm label="Next Bill No." current={counters.bills} onSave={next=>counterChange('bills',next)}/>
   <SerialNumberForm label="Next Challan No." current={counters.challans} onSave={next=>counterChange('challans',next)}/>
   <p className="dashboard-footnote">Use the next unused number from each paper register.</p></div></div>}
@@ -550,6 +636,13 @@ export default function Portal(){
  
  {modal==='documents'?<DocumentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('documents')} fail={safe}/>:null}
  </div>
+ <input ref={signedInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onChange={uploadSignedCopy} aria-label="Signed copy file"/>
+ {previewModel&&<div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPreviewModel(null)}}><div className="dialog document-preview-dialog" role="dialog" aria-modal="true" aria-label="Document preview">
+  <div className="dialog-header"><h2>{previewModel.type==='challans'?'Challan':'Bill'} #{previewModel.type==='challans'?previewModel.record.challanNo:previewModel.record.billNo} preview</h2><button onClick={()=>setPreviewModel(null)} aria-label="Close"><Icon name="close"/></button></div>
+  <div className="document-preview-body pf-doc-render" ref={previewRef}>{previewModel.type==='challans'?<ChallanDocument {...previewModel}/>:<BillPrint {...previewModel}/>}</div>
+  <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);setPrinting(true);setPrintModel(model)}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
+ </div></div>}
+ {pdfModel&&<div className="pf-pdf-render pf-doc-render" ref={pdfRef} aria-hidden="true">{pdfModel.type==='challans'?<ChallanDocument {...pdfModel}/>:<BillPrint {...pdfModel}/>}</div>}
  {printModel&&<div className="portal-direct-print" ref={printRef} aria-hidden="true">
   {printModel.type==='challans'?<ChallanDocument {...printModel}/>:<BillPrint {...printModel}/>}
  </div>}

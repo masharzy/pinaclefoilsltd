@@ -18,7 +18,9 @@
     "firebase-admin": "14.5.1",
     "googleapis": "166.0.0",
     "zod": "4.1.12",
-    "lucide-react": "0.468.0"
+    "lucide-react": "0.468.0",
+    "html2canvas": "1.4.1",
+    "jspdf": "4.2.1"
   },
   "devDependencies": {
     "tailwindcss": "3.4.18",

@@ -2,11 +2,14 @@ import {firstFreeSerial} from '@/lib/document-serial.mjs';
 import {limitMutation} from '@/lib/rate-limit';
 import {db} from '@/lib/firebase-admin';
 import {authorize,handle,json,body,sameOrigin,HttpError} from '@/lib/security';
+import {can} from '@/lib/permissions';
 export const runtime='nodejs';
 export async function GET(req){try{
  const type=new URL(req.url).searchParams.get('type');
  if(type!==null&&!['bills','challans'].includes(type))throw new HttpError(400,'Invalid counter');
- await authorize(req,type?type+'.write':'settings.manage');
+ // Factory accounts (`<type>.create`) may read the next serial; changing it stays `settings.manage`/write.
+ const caller=await authorize(req);
+ if(!(type?can(caller,type+'.write')||can(caller,type+'.create'):can(caller,'settings.manage')))throw new HttpError(403,'Insufficient permission');
  const ids=type?[type]:['bills','challans'];
  const firestore=db();
  const entries=await Promise.all(ids.map(async key=>{

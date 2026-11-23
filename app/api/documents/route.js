@@ -1,7 +1,7 @@
 import {limitMutation} from '@/lib/rate-limit';
 import {db} from '@/lib/firebase-admin';
 import {authorize,handle,json,HttpError,sameOrigin} from '@/lib/security';
-import {uploadToDrive} from '@/lib/drive';import {encryptBytes} from '@/lib/crypto';
+import {uploadToDrive,folderFor} from '@/lib/drive';import {encryptBytes} from '@/lib/crypto';
 import {txt,now} from '@/lib/helpers';
 export const runtime='nodejs';
 const ACCEPT=new Map([['pdf','application/pdf'],['png','image/png'],['jpg','image/jpeg'],['jpeg','image/jpeg'],['webp','image/webp'],['xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],['csv','text/csv']]);
@@ -25,8 +25,14 @@ export async function POST(req){
   if(!mime)throw new HttpError(400,'Unsupported file type');
   const buffer=Buffer.from(await file.arrayBuffer());if(!magic(buffer,extension))throw new HttpError(400,'File signature invalid');
   const companyId=txt(form.get('companyId'),128);if(companyId && !(await db().collection('companies').doc(companyId).get()).exists)throw new HttpError(400,'Unknown company');
-  const archive=encryptBytes(buffer);const upload=await uploadToDrive(`${Date.now()}-${safeName}.ferpfile`,'application/octet-stream',archive,process.env.DRIVE_DOCUMENTS_FOLDER_ID);
-  const metadata={name:safeName,driveId:upload.id,mimeType:mime,encrypted:true,size:file.size,companyId,category:txt(form.get('category'),60)||'other',createdAt:now(),createdBy:u.uid};
+  const refType=txt(form.get('refType'),20),refId=txt(form.get('refId'),128);
+  if(refType||refId){
+   if(!['bills','challans'].includes(refType)||!refId)throw new HttpError(400,'Invalid document reference');
+   await authorize(req,refType+'.read');
+   if(!(await db().collection(refType).doc(refId).get()).exists)throw new HttpError(400,'Unknown bill or challan');
+  }
+  const archive=encryptBytes(buffer);const upload=await uploadToDrive(`${Date.now()}-${safeName}.ferpfile`,'application/octet-stream',archive,await folderFor(refType==='bills'?'bills':refType==='challans'?'challans':'documents'));
+  const metadata={name:safeName,driveId:upload.id,mimeType:mime,encrypted:true,size:file.size,companyId,category:txt(form.get('category'),60)||'other',...(refType?{refType,refId}:{}),createdAt:now(),createdBy:u.uid};
   const doc=await db().collection('documents').add(metadata);
   await db().collection('audit').add({action:'upload',documentId:doc.id,by:u.uid,at:now()});
   return json({id:doc.id,name:safeName},201);

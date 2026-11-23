@@ -9,15 +9,15 @@ export default function StaffManagement({staff=[],currentUser,onRefresh}){
  const list=Array.isArray(staff)?staff.filter(s=>s&&typeof s==='object'):[];
  const rows=list.filter(s=>(String(s.name||'')+' '+String(s.email||'')).toLowerCase().includes(filter.toLowerCase()));
  const allowed=ROLE_PRESETS[form?.role]||[];
- const groups=ACCESS_GROUPS.map(g=>({...g,pages:g.pages.filter(([name,read,write])=>allowed.includes(read)||(write&&allowed.includes(write)))})).filter(g=>g.pages.length);
+ const groups=ACCESS_GROUPS.map(g=>({...g,pages:g.pages.filter(([name,read,write,create])=>allowed.includes(read)||(write&&allowed.includes(write))||(create&&allowed.includes(create)))})).filter(g=>g.pages.length);
  const open=(item=null)=>{setEditing(item);setForm(initial(item));setError('');setMessage('')};
  const close=()=>{if(!saving){setForm(null);setEditing(null);setError('')}};
  function update(field,value){setForm(f=>({...f,[field]:value}))}
  function chooseRole(role){setForm(f=>({...f,role,permissions:role==='staff'?['dashboard.read']:[...(ROLE_PRESETS[role]||[])]}))}
- function toggle(key,checked,read=null,write=null){
+ function toggle(key,checked,read=null,write=null,create=null){
   setForm(f=>{const p=new Set(f.permissions);
-   if(checked){p.add(key);if(key===write&&read)p.add(read)}
-   else{p.delete(key);if(key===read&&write)p.delete(write)}
+   if(checked){p.add(key);if((key===write||key===create)&&read)p.add(read)}
+   else{p.delete(key);if(key===read){if(write)p.delete(write);if(create)p.delete(create)}}
    return {...f,permissions:[...p]}})
  }
  async function save(e){
@@ -59,13 +59,13 @@ export default function StaffManagement({staff=[],currentUser,onRefresh}){
     <div className="pfstaff-fields">
      <label>Staff name<input required maxLength={80} value={form.name} onChange={e=>update('name',e.target.value)} disabled={!!editing} placeholder="Full name"/></label>
      <label>Google email<input type="email" required value={form.email} disabled={!!editing} onChange={e=>update('email',e.target.value)} placeholder="name@gmail.com"/></label>
-     <label>Role<select value={form.role} onChange={e=>chooseRole(e.target.value)}>{['staff','viewer','billing','accounts','manager','admin'].map(role=><option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></label>
+     <label>Role<select value={form.role} onChange={e=>chooseRole(e.target.value)}>{['staff','viewer','factory','billing','accounts','manager','admin'].map(role=><option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></label>
      <label>Status<select value={form.active?'active':'disabled'} onChange={e=>update('active',e.target.value==='active')}><option value="active">Active</option><option value="disabled">Disabled</option></select></label>
     </div>
     <p className="pfstaff-note">{form.role==='staff'?'Custom Staff — choose each menu individually. Sensitive admin settings cannot be granted.':'Role preset applied. You can customize permitted menus and actions below.'}</p>
     <h3>Menu permissions <small>{form.permissions.length} selected</small></h3>
     {groups.map(group=><section className="pfstaff-group" key={group.title}><h4>{group.title}</h4><div className="pfstaff-grid">
-     {group.pages.map(([name,read,write])=><div key={read} className="pfstaff-perm"><strong>{name}</strong><label><input type="checkbox" checked={form.permissions.includes(read)} onChange={e=>toggle(read,e.target.checked,read,write)}/>{read==='bills.post'?'Post':'View'}</label>{write&&allowed.includes(write)?<label><input type="checkbox" checked={form.permissions.includes(write)} onChange={e=>toggle(write,e.target.checked,read,write)}/>Manage</label>:<span/>}</div>)}
+     {group.pages.map(([name,read,write,create])=><div key={read} className="pfstaff-perm"><strong>{name}</strong><label><input type="checkbox" checked={form.permissions.includes(read)} onChange={e=>toggle(read,e.target.checked,read,write,create)}/>{read==='bills.post'?'Post':'View'}</label>{create&&allowed.includes(create)?<label title="Create new and print only. Cannot edit."><input type="checkbox" checked={form.permissions.includes(create)} onChange={e=>toggle(create,e.target.checked,read,write,create)}/>Create</label>:null}{write&&allowed.includes(write)?<label><input type="checkbox" checked={form.permissions.includes(write)} onChange={e=>toggle(write,e.target.checked,read,write,create)}/>Manage</label>:<span/>}</div>)}
     </div></section>)}
     {allowed.includes('reports.read')&&<p className="pfstaff-note">This preset also has legacy all-reports access. Select Custom Staff for separate report permissions.</p>}
    </div><footer><button type="button" disabled={saving} onClick={close}>Cancel</button><button className="pfstaff-primary" type="submit" disabled={saving}>{saving?'Saving…':editing?'Save permissions':'Create invitation'}</button></footer></form>
