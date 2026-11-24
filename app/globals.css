@@ -197,7 +197,7 @@
 .document-print .challan-customer .document-client-name{font-weight:700}
 .document-print .challan-left-meta,.document-print .challan-right-meta{line-height:1.28;overflow-wrap:anywhere}
 .bill-print-field{overflow-wrap:anywhere}
-.bill-amount-in-words{font-size:18px;margin-top:4px;overflow-wrap:anywhere}
+.bill-amount-in-words{font-size:14px;margin-top:4px;overflow-wrap:anywhere}
 .bill-layout-table tbody td:nth-child(3),.challan-table tbody td:last-child{text-align:center}
 .bill-layout-table tbody td:nth-child(3) input,.challan-edit .challan-table tbody td:last-child input{text-align:center}
 .document-print .challan-table .challan-product-row td{padding:1.4mm 1.8mm}
