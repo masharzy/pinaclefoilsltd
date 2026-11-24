@@ -636,7 +636,7 @@ export default function Portal(){
  <input ref={signedInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onChange={uploadSignedCopy} aria-label="Signed copy file"/>
  {previewModel&&<div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPreviewModel(null)}}><div className="dialog document-preview-dialog" role="dialog" aria-modal="true" aria-label="Document preview">
   <div className="dialog-header"><h2>{previewModel.type==='challans'?'Challan':'Bill'} #{previewModel.type==='challans'?previewModel.record.challanNo:previewModel.record.billNo} preview</h2><button onClick={()=>setPreviewModel(null)} aria-label="Close"><Icon name="close"/></button></div>
-  <FontPicker state={docFont}/><div className="document-preview-body"><PageFrame model={previewModel} font={docFont.font} fontCss={docFont.fontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
+  <div className="document-preview-body"><PageFrame model={previewModel} font={docFont.font} fontCss={docFont.fontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
   <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);setPrinting(true);setPrintModel(model)}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
  </div></div>}
  {pdfModel&&<PageFrame hidden model={pdfModel} font={docFont.font} fontCss={docFont.fontCss} onReady={finishPdf}/>}
