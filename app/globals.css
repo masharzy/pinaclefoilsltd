@@ -272,3 +272,5 @@
 
 /* Challan starts at the same height as the Bill: same top gap, title pill on the same line as the BILL title. */
 .document-print .challan-heading{align-items:start}
+/* Title stays on the Bill's line; the order/challan details sit 12mm lower, below the pre-printed horizontal line. */
+.document-print .challan-left-meta,.document-print .challan-right-meta{margin-top:12mm}
