@@ -255,9 +255,9 @@
 /* The CHALLAN title sits above the pre-printed letterhead line. */
 .document-print .challan-title{position:relative;top:calc(-1 * var(--challan-title-lift))}
 
-/* Bill / challan preview dialog and off-screen PDF render */
+/* Bill / challan preview dialog and the A4 frame shared by Preview and PDF */
 .document-preview-dialog{width:min(900px,100%)}
 .document-preview-body{overflow:auto;background:#eceeed;padding:16px;max-height:calc(92vh - 140px)}
-.pf-doc-render .document-print{background:#fff;padding:8mm}
-.pf-pdf-render{position:fixed;left:-10000px;top:0;width:210mm;background:#fff;pointer-events:none}
-@media print{.pf-pdf-render,.document-preview-dialog{display:none!important}}
+.pf-page-frame{display:block;width:210mm;height:297mm;margin:0 auto;border:0;background:#fff;box-shadow:0 1px 8px #0003}
+.pf-page-frame-hidden{position:fixed;left:-10000px;top:0;box-shadow:none;pointer-events:none}
+@media print{.pf-page-frame,.document-preview-dialog{display:none!important}}

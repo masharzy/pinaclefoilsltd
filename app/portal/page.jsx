@@ -10,7 +10,8 @@ import {normalizeBillNumber} from '@/lib/document-serial.mjs';
 import {calculateBill,closingBalance,takaInWords,isAccountedBill} from '@/lib/accounting.mjs';
 import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
 import {BillPrint,BillTable,ChallanDocument} from './document-layout';
-import {documentToPdf,documentFileName} from '@/lib/document-pdf.mjs';
+import {frameToPdf,documentFileName} from '@/lib/document-pdf.mjs';
+import PageFrame from './page-frame';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
 const NAV=[
@@ -320,7 +321,7 @@ export default function Portal(){
  const [printing,setPrinting]=useState(false);
  const [previewModel,setPreviewModel]=useState(null),[pdfModel,setPdfModel]=useState(null),[pdfBusy,setPdfBusy]=useState(false),[uploading,setUploading]=useState(false);
  const [drive,setDrive]=useState(null);
- const previewRef=useRef(null),pdfRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
+ const previewFrameRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
  const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
  const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
  const items=n=>cache[n]?.items||[];
@@ -464,21 +465,15 @@ export default function Portal(){
   try{setPdfModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
   catch(error){setPdfBusy(false);safe(error.message)}
  }
- useEffect(()=>{
-  if(!pdfModel)return;
-  let active=true;
-  (async()=>{
-   try{
-    await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-    await documentToPdf(pdfRef.current?.querySelector('.document-print'),documentFileName(pdfModel.type,pdfModel.record));
-   }catch(error){if(active)safe(error.message||'PDF could not be created.')}
-   finally{if(active){setPdfModel(null);setPdfBusy(false)}}
-  })();
-  return()=>{active=false};
- },[pdfModel]);
+ async function finishPdf(frame){
+  const model=pdfModel;
+  try{await frameToPdf(frame,documentFileName(model.type,model.record))}
+  catch(error){safe(error.message||'PDF could not be created.')}
+  finally{setPdfModel(null);setPdfBusy(false)}
+ }
  async function downloadPreviewPdf(){
   setPdfBusy(true);
-  try{await documentToPdf(previewRef.current?.querySelector('.document-print'),documentFileName(previewModel.type,previewModel.record))}
+  try{await frameToPdf(previewFrameRef.current,documentFileName(previewModel.type,previewModel.record))}
   catch(error){safe(error.message||'PDF could not be created.')}
   finally{setPdfBusy(false)}
  }
@@ -639,10 +634,10 @@ export default function Portal(){
  <input ref={signedInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onChange={uploadSignedCopy} aria-label="Signed copy file"/>
  {previewModel&&<div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPreviewModel(null)}}><div className="dialog document-preview-dialog" role="dialog" aria-modal="true" aria-label="Document preview">
   <div className="dialog-header"><h2>{previewModel.type==='challans'?'Challan':'Bill'} #{previewModel.type==='challans'?previewModel.record.challanNo:previewModel.record.billNo} preview</h2><button onClick={()=>setPreviewModel(null)} aria-label="Close"><Icon name="close"/></button></div>
-  <div className="document-preview-body pf-doc-render" ref={previewRef}>{previewModel.type==='challans'?<ChallanDocument {...previewModel}/>:<BillPrint {...previewModel}/>}</div>
+  <div className="document-preview-body"><PageFrame model={previewModel} onReady={frame=>{previewFrameRef.current=frame}}/></div>
   <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);setPrinting(true);setPrintModel(model)}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
  </div></div>}
- {pdfModel&&<div className="pf-pdf-render pf-doc-render" ref={pdfRef} aria-hidden="true">{pdfModel.type==='challans'?<ChallanDocument {...pdfModel}/>:<BillPrint {...pdfModel}/>}</div>}
+ {pdfModel&&<PageFrame hidden model={pdfModel} onReady={finishPdf}/>}
  {printModel&&<div className="portal-direct-print" ref={printRef} aria-hidden="true">
   {printModel.type==='challans'?<ChallanDocument {...printModel}/>:<BillPrint {...printModel}/>}
  </div>}
