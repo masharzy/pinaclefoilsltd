@@ -27,7 +27,15 @@ export default function PageFrame({model,onReady,hidden=false}){
    await frames();
    const article=root.querySelector('.document-print');
    if(cancelled||!article)return;
-   article.style.setProperty('--document-print-scale',String(a4PrintScale(article)));
+   // Measure as the print flow does: no top padding and no page-height minimum yet, scale 1.
+   const keep=['padding-top','min-height','--document-print-scale'];
+   article.style.setProperty('padding-top','0');
+   article.style.setProperty('min-height','0');
+   article.style.setProperty('--document-print-scale','1');
+   await frames();
+   const scale=a4PrintScale(article);
+   keep.forEach(k=>article.style.removeProperty(k));
+   article.style.setProperty('--document-print-scale',String(scale));
    await frames();
    if(!cancelled)onReady?.(frameRef.current);
   })();
