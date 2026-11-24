@@ -1,4 +1,4 @@
-import {billDateText} from '@/lib/bill-date.mjs';
+import {documentDateText as billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
 import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';

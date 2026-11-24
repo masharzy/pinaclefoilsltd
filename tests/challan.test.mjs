@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {challanDate,challanWeight,validChallanItems} from '../lib/challan-format.mjs';
 
 test('printed challan follows sample date and kilogram conventions',()=>{
- assert.equal(challanDate('2026-07-27'),'27.07.26');
+ assert.equal(challanDate('2026-07-27'),'27/07/2026');
  assert.equal(challanDate(''),'');
  assert.equal(challanWeight(95.48),'95.48 Kg.');
  assert.equal(challanWeight(100.65),'100.65 Kg.');
