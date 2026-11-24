@@ -261,3 +261,11 @@
 .pf-page-frame{display:block;width:210mm;height:297mm;margin:0 auto;border:0;background:#fff;box-shadow:0 1px 8px #0003}
 .pf-page-frame-hidden{position:fixed;left:-10000px;top:0;box-shadow:none;pointer-events:none}
 @media print{.pf-page-frame,.document-preview-dialog{display:none!important}}
+
+/* Right-hand detail block of bills and challans: the block sits flush with the table's right edge,
+   while its text stays left-aligned. */
+.document-print .challan-right-meta,.document-print .bill-layout-meta>div:nth-child(2){justify-self:end;width:max-content;max-width:100%;text-align:left}
+
+/* Quantity figures sit on the right of their column; the QUANTITY heading stays centred. */
+.bill-layout-table tbody td:nth-child(3),.challan-table tbody td:last-child{text-align:right;padding-right:8px}
+.bill-layout-table tbody td:nth-child(3) input,.challan-edit .challan-table tbody td:last-child input{text-align:right}
