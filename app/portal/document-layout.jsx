@@ -2,6 +2,9 @@ import {documentDateText as billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
 import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';
+import {cssFontFamily} from '@/lib/document-font.mjs';
+
+const fontProps=font=>font?{'data-document-font':font,style:{'--document-font':cssFontFamily(font)}}:{};
 
 const quantityFormat=new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const formatQuantity=value=>value==null||value===''?'':quantityFormat.format(value);
@@ -27,8 +30,8 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
  </table>;
 }
 
-export function ChallanDocument({record:r,company:c,fields}){
- return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"}>
+export function ChallanDocument({record:r,company:c,fields,font}){
+ return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"} {...fontProps(font)}>
   <div className="challan-heading">
    <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{' '}{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{' '}{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
@@ -62,10 +65,10 @@ export function ChallanDocument({record:r,company:c,fields}){
  </article>
 }
 
-export function BillPrint({record:r,company:c,duplicate=r.duplicated===true}){
+export function BillPrint({record:r,company:c,duplicate=r.duplicated===true,font}){
  const rows=r.items||[];
  const field=(label,value)=><div className="bill-print-field"><strong>{label}:</strong>{' '}{value}</div>;
- return <article className="invoice-paper bill-layout document-print">
+ return <article className="invoice-paper bill-layout document-print" {...fontProps(font)}>
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
   <div className="bill-layout-meta"><div>
    {field('D. Challan No.',r.challanNo)}

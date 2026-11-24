@@ -10,7 +10,7 @@ export function proxy(request){
    "form-action 'self'",
    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com`,
    "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'",
-   "font-src 'self' https://fonts.gstatic.com",
+   "font-src 'self' https://fonts.gstatic.com blob: data:",
    "img-src 'self' data: https://www.google.com https://www.gstatic.com",
    "connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseappcheck.googleapis.com",
    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://www.gstatic.com",

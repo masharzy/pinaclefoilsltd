@@ -274,3 +274,10 @@
 .document-print .challan-heading{align-items:start}
 /* Title stays on the Bill's line; the order/challan details sit 12mm lower, below the pre-printed horizontal line. */
 .document-print .challan-left-meta,.document-print .challan-right-meta{margin-top:12mm}
+
+/* Chosen document font: applies to every part of the bill / challan on print, preview and PDF. */
+.document-print[data-document-font],.document-print[data-document-font] *{font-family:var(--document-font)!important}
+.document-font-picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.document-font-picker select{min-width:180px}
+.document-font-save{display:inline-flex;align-items:center;gap:4px}
+.document-font-message{font-size:12px;color:#555}

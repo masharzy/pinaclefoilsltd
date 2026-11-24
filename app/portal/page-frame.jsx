@@ -13,10 +13,10 @@ html:has(.document-print),body:has(.document-print),html,body{margin:0!important
 `;
 
 /** A4 page rendered with the print CSS. Used by Preview and by PDF download. */
-export default function PageFrame({model,onReady,hidden=false}){
+export default function PageFrame({model,onReady,hidden=false,font,fontCss=''}){
  const frameRef=useRef(null);
  const [root,setRoot]=useState(null);
- const srcDoc=useMemo(()=>'<!doctype html><html><head><meta charset="utf-8"><style>'+printCssText()+'</style><style>'+FRAME_RULES+'</style></head><body><div id="pf-root" class="portal-direct-print"></div></body></html>',[]);
+ const srcDoc=useMemo(()=>'<!doctype html><html><head><meta charset="utf-8"><style>'+printCssText()+'</style><style>'+FRAME_RULES+'</style><style>'+fontCss+'</style></head><body><div id="pf-root" class="portal-direct-print"></div></body></html>',[fontCss]);
  const fit=useMemo(()=>hidden||typeof window==='undefined'?1:Math.min(1,(window.innerWidth-64)/794),[hidden]);
  useEffect(()=>{
   if(!root)return;
@@ -40,10 +40,10 @@ export default function PageFrame({model,onReady,hidden=false}){
    if(!cancelled)onReady?.(frameRef.current);
   })();
   return()=>{cancelled=true};
- },[root,model]);
+ },[root,model,font]);
  return <>
   <iframe ref={frameRef} title="A4 preview" srcDoc={srcDoc} className={hidden?'pf-page-frame pf-page-frame-hidden':'pf-page-frame'} style={hidden?undefined:{zoom:fit}} aria-hidden={hidden||undefined}
    onLoad={()=>setRoot(frameRef.current?.contentDocument?.getElementById('pf-root')||null)}/>
-  {root&&createPortal(model.type==='challans'?<ChallanDocument {...model}/>:<BillPrint {...model}/>,root)}
+  {root&&createPortal(model.type==='challans'?<ChallanDocument {...model} font={font}/>:<BillPrint {...model} font={font}/>,root)}
  </>;
 }
