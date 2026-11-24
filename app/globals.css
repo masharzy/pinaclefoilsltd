@@ -281,3 +281,31 @@
 .document-font-picker select{min-width:180px}
 .document-font-save{display:inline-flex;align-items:center;gap:4px}
 .document-font-message{font-size:12px;color:#555}
+
+/* Font panel on the Bills and Challans pages */
+.font-panel{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:18px 28px;align-items:center;margin:0 0 18px;padding:16px 18px;border:1px solid #e1e9e0;border-radius:10px;background:linear-gradient(180deg,#fbfdfb,#f4f8f4)}
+.font-panel-main{display:grid;gap:12px;min-width:0}
+.font-panel-head{display:flex;align-items:center;gap:12px}
+.font-panel-head strong{display:block;font:700 14px/1.2 Manrope,'DM Sans',sans-serif;color:#18352e;letter-spacing:-.01em}
+.font-panel-head small{display:block;font-size:11.5px;color:#718079;margin-top:2px}
+.font-panel-icon{flex:0 0 38px;height:38px;border-radius:9px;display:grid;place-items:center;background:#18352e;color:#e8dcb8;font:700 15px/1 Georgia,serif;letter-spacing:-.04em}
+.font-panel-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.font-select{flex:1 1 220px;min-width:200px;max-width:340px;height:40px;padding:0 36px 0 12px;border:1px solid #d5e0d6;border-radius:8px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2318352e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center;appearance:none;-webkit-appearance:none;font-size:13px;font-weight:600;color:#18352e;cursor:pointer}
+.font-btn{height:40px;padding:0 14px;border:1px solid #d5e0d6;border-radius:8px;background:#fff;color:#27493c;font-size:12px;font-weight:700;transition:background .15s,border-color .15s,transform .1s}
+.font-btn:hover{background:#eef4ee;border-color:#b9cfbf}
+.font-btn:active{transform:translateY(1px)}
+.font-btn-danger{color:#a44b45;border-color:#ecc7c3;background:#fff7f6}
+.font-btn-danger:hover{background:#ffeceb;border-color:#e2aaa5}
+.font-panel-side{display:grid;gap:12px;min-width:0}
+.font-sample{padding:11px 14px;border:1px dashed #c9d8cc;border-radius:8px;background:#fff;color:#18352e;overflow:hidden}
+.font-sample span{display:block;font-size:12px;color:#5b6e63;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.font-sample b{display:block;font-size:19px;font-weight:600;line-height:1.35;margin-top:2px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.font-toggle{display:inline-flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:#27493c;cursor:pointer;user-select:none;justify-self:start}
+.font-toggle input{position:absolute;opacity:0;pointer-events:none}
+.font-toggle-track{width:38px;height:22px;border-radius:999px;background:#cfdad1;position:relative;transition:background .18s;flex:0 0 38px}
+.font-toggle-track i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .18s}
+.font-toggle input:checked+.font-toggle-track{background:#2f6b52}
+.font-toggle input:checked+.font-toggle-track i{transform:translateX(16px)}
+.font-toggle input:focus-visible+.font-toggle-track{outline:3px solid #b2b995;outline-offset:2px}
+.font-panel-message{grid-column:1/-1;margin:0;padding:8px 12px;border-radius:7px;background:#edf6ed;border:1px solid #d3e6d5;color:#2d5a43;font-size:12px}
+@media(max-width:900px){.font-panel{grid-template-columns:1fr}.font-select{max-width:none}}
