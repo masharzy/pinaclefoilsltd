@@ -219,7 +219,7 @@
  }
  .invoice-paper.bill-layout.document-print{--document-top-gap:1.5in}
  .challan-paper.document-print{
-  --document-top-gap:2.5in;
+  --document-top-gap:1.5in;
   min-height:calc(279mm / var(--document-print-scale,1));
  }
  html:has(.document-print),body:has(.document-print){margin:0!important;padding:0!important;min-height:0!important;height:auto!important}
@@ -246,7 +246,7 @@
 
 /* Offline paper stationery: the item box is always 8 rows tall so the signatures never move.
    Only rows that really hold an item get borders; the rest of the box stays blank. */
-.document-print{--challan-row-height:17mm;--bill-row-height:8mm;--challan-title-lift:12mm}
+.document-print{--challan-row-height:17mm;--bill-row-height:8mm;--challan-title-lift:0mm}
 .document-print .challan-table .challan-product-row{height:var(--challan-row-height)}
 .document-print .challan-table tbody tr.challan-product-row td{border-bottom:1px solid #343434}
 .document-print .challan-table .challan-fill-row td{border-top:0;border-bottom:0;padding:0}
@@ -269,3 +269,6 @@
 /* Quantity figures sit on the right of their column; the QUANTITY heading stays centred. */
 .bill-layout-table tbody td:nth-child(3),.challan-table tbody td:last-child{text-align:right;padding-right:8px}
 .bill-layout-table tbody td:nth-child(3) input,.challan-edit .challan-table tbody td:last-child input{text-align:right}
+
+/* Challan starts at the same height as the Bill: same top gap, title pill on the same line as the BILL title. */
+.document-print .challan-heading{align-items:start}
