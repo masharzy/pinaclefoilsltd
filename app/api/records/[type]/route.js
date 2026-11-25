@@ -174,7 +174,8 @@ export async function PATCH(req,{params}){
      const limit=Math.max(MAX_DOCUMENT_PRODUCTS,previous.items?.length??0);
      must(Array.isArray(input.items)&&input.items.length<=limit,'Use at most '+limit+' products per document.');
     }
-    const updated=sanitize(type,type==='bills'&&!input.postingDate?{...input,postingDate:previous.postingDate}:input);
+    const billDateChanged=type==='bills'&&safeDate(input.billDate)&&input.billDate!==previous.billDate;
+    const updated=sanitize(type,type==='bills'&&!input.postingDate?{...input,postingDate:billDateChanged?input.billDate:previous.postingDate}:input);
     if(updated.companyId&&updated.companyId!==previous.companyId){
      const company=await tx.get(firestore.collection('companies').doc(updated.companyId));
      if(!company.exists)throw new HttpError(400,'Unknown company');
@@ -220,7 +221,7 @@ async function deleteBill(req){
  return json({ok:true});
 }
 
-// Bill Entry: change only the bill date. The posting month stays the same, so the bill does not move to another month.
+// Bill Entry: change the bill date. The posting date follows it, so Outstanding and Company Ledger use the same date.
 async function setBillDate(user,input){
  must(input.id,'Record ID required');
  must(safeDate(input.billDate),'Choose a valid bill date');
@@ -228,7 +229,8 @@ async function setBillDate(user,input){
  await firestore.runTransaction(async tx=>{
   const snap=await tx.get(ref);if(!snap.exists)throw new HttpError(404,'Bill not found');
   const at=now();
-  tx.update(ref,{billDate:input.billDate,updatedAt:at,updatedBy:user.uid});
+  // The bill date is the accounting date: Bill Entry, Outstanding and Company Ledger all follow it.
+  tx.update(ref,{billDate:input.billDate,postingDate:input.billDate,updatedAt:at,updatedBy:user.uid});
   tx.create(firestore.collection('audit').doc(),{action:'bill-date',type:'bills',recordId:String(input.id),from:snap.data().billDate||'',to:input.billDate,at,by:user.uid});
  });
  return {ok:true};

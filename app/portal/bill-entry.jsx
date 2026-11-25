@@ -46,7 +46,7 @@ export default function BillEntry({rows,canEdit,fmt,onSaveDate,onSaveWastage}){
   {canEdit&&<div className="be-bar">
    {!editing?<>
     <button type="button" className="primary-action" disabled={!list.length} onClick={()=>setEditing(true)}>Post monthly wastage</button>
-    <span className="be-hint">Type each bill's wastage in one go, then save once. Bill dates can be changed in the Bill Date column.</span>
+    <span className="be-hint">Type each bill's wastage in one go, then save once. Change a bill date in the Bill Date column; Outstanding and Company Ledger use the same date.</span>
    </>:<>
     <button type="button" className="primary-action" disabled={busy||invalid} onClick={saveWastage}>{busy?'Saving…':changed.length?'Save wastage for '+changed.length+' bill'+(changed.length>1?'s':''):'Done'}</button>
     <button type="button" className="secondary-action" disabled={busy} onClick={()=>setEditing(false)}>Cancel</button>

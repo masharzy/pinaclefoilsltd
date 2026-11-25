@@ -597,11 +597,18 @@ export default function Portal(){
   }catch(error){safe(error.message||'Could not delete the bill.')}
  }
  async function saveBillEntryDate(row,billDate){
-  try{await api('/records/bills',{method:'PATCH',body:JSON.stringify({id:row.id,action:'billDate',billDate})});await fetchReport(reportKey,true);success('Bill #'+row.billNo+' date changed.')}
+  try{
+   await api('/records/bills',{method:'PATCH',body:JSON.stringify({id:row.id,action:'billDate',billDate})});
+   // Outstanding and Company Ledger use the bill date too, so their saved copies are out of date now.
+   reportCacheRef.current.clear();
+   await fetchReport(reportKey,true);
+   const moved=billDate.slice(0,7)!==String(row.billDate||'').slice(0,7);
+   success('Bill #'+row.billNo+' date changed to '+billDate.split('-').reverse().join('/')+'. Outstanding and Company Ledger now use this date'+(moved?'; the bill has moved to that month.':'.'));
+  }
   catch(error){safe(error.message||'Could not change the bill date.')}
  }
  async function saveBillEntryWastage(items){
-  try{const r=await api('/records/bills',{method:'PATCH',body:JSON.stringify({action:'wastage',items})});await fetchReport(reportKey,true);success('Wastage posted for '+(r.count||items.length)+' bill'+((r.count||items.length)>1?'s':'')+'.')}
+  try{const r=await api('/records/bills',{method:'PATCH',body:JSON.stringify({action:'wastage',items})});reportCacheRef.current.clear();await fetchReport(reportKey,true);success('Wastage posted for '+(r.count||items.length)+' bill'+((r.count||items.length)>1?'s':'')+'.')}
   catch(error){safe(error.message||'Could not post wastage.');throw error}
  }
  async function toggleStaff(s){if(!confirm(`${s.active?'Disable':'Enable'} ${s.name}?`))return;try{await api('/staff/'+s.uid,{method:'PATCH',body:JSON.stringify({role:s.role,permissions:s.permissions,active:!s.active})});await fetchSet('staff');success('Staff updated')}catch(e){safe(e.message)}}
