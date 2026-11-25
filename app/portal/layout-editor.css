@@ -166,3 +166,5 @@
 .le .top,.le .ribbon,.le .status{flex:0 0 auto}
 .le .main{flex:1 1 auto;min-height:0}
 .le .top{row-gap:6px}
+.le{height:calc(100vh - 96px);min-height:560px}
+.portal-shell:has(.le) .page-heading{display:none}
