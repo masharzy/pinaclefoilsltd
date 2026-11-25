@@ -251,3 +251,15 @@
 .portal-shell .ly-table .os-product{white-space:normal;min-width:170px;max-width:240px}
 .portal-shell .data-table .ly-month strong{color:#fff}
 .portal-shell .ly-none{color:#b9d3d1;font-weight:600;font-size:11px}
+/* Ledger bill notes */
+.portal-shell .ly-billno{display:inline-flex;align-items:center;gap:6px}
+.ly-note,.portal-shell .ly-note{border:0;background:transparent;color:#9aa9a8;width:20px;height:20px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;opacity:.4}
+.portal-shell .ly-table tr:hover .ly-note{opacity:1}
+.portal-shell .ly-note.has{opacity:1;background:#fff1c9;color:#8a5a00;border:1px solid #ecd28a}
+.portal-shell .ly-note:hover{background:#0f5d5f;color:#fff;border-color:#0f5d5f}
+.dialog.note-dialog{width:min(760px,94vw);max-width:none}
+.note-meta{margin:0 0 10px;font-size:12px;color:#333}
+.note-text{width:100%;min-height:320px;box-sizing:border-box;border:1px solid #c8dad8;border-radius:8px;padding:12px 14px;font:600 14px/1.6 'Nunito Sans',Arial,sans-serif;color:#000;resize:vertical}
+.note-read{min-height:200px;max-height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;background:#fffbea;border:1px solid #ecd28a;border-radius:8px;padding:14px 16px;font:600 14px/1.7 'Nunito Sans',Arial,sans-serif;color:#000}
+.note-count{text-align:right;font-size:11px;color:#333;margin-top:4px;min-height:14px}
+.note-dialog .dialog-footer{display:flex;gap:10px;align-items:center}

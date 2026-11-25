@@ -40,7 +40,7 @@ export async function GET(req){
     .sort((a,b)=>String(a.postingDate).localeCompare(String(b.postingDate))||String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true}))
     .map(b=>({id:b.id,billNo:b.billNo,billDate:b.billDate||b.postingDate,challanDate:b.challanDate||'',poNo:b.poNo||b.orderNo||'',product:productNames(b),
      quantityKg:Number(b.netQuantityKg||0),rate:rateOf(b),wastageKg:Number(b.wastageKg||0),grandQuantityKg:Number(b.grandQuantityKg||0),
-     netPaisa:Number(b.subtotalPaisa||0),vatPaisa:Number(b.vatPaisa||0),totalPaisa:Number(b.totalPaisa||0),paidPaisa:b.paidPaisa??null,paidDate:b.paidDate||''}));
+     netPaisa:Number(b.subtotalPaisa||0),vatPaisa:Number(b.vatPaisa||0),totalPaisa:Number(b.totalPaisa||0),paidPaisa:b.paidPaisa??null,paidDate:b.paidDate||'',note:b.ledgerNote||''}));
    const monthPayments=payments.filter(p=>p.companyId===companyId&&inMonth(p.date)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
    const cheques=monthPayments.filter(p=>Number(p.chequePaisa||0)||Number(p.aitPaisa||0)).map(p=>({id:p.id,date:p.date,chequePaisa:Number(p.chequePaisa||0),aitPaisa:Number(p.aitPaisa||0),reference:p.reference||''}));
    const rejects=monthPayments.filter(p=>Number(p.rejectPaisa||0)).map(p=>({id:p.id,date:p.date,rejectPaisa:Number(p.rejectPaisa||0),reference:p.reference||''}));

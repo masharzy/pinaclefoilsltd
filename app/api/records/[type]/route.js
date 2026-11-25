@@ -160,9 +160,10 @@ export async function POST(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function PATCH(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const input=await body(req);const user=await authorize(req,type==='bills'&&input?.action==='paid'?'payments.write':spec[type][1]);await limitMutation(user,'records-update-'+type);if(type==='bills'&&input.action==='paid')return json(await setBillPaid(user,input));if(type==='companies'&&input.action==='sheetColumns')return json(await setSheetColumns(user,input));if(type==='bills'&&input.action==='wastage')return json(await postWastage(user,input));must(input.id,'Record ID required');
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const input=await body(req);const isNote=type==='bills'&&input?.action==='note';const user=await authorize(req,isNote?undefined:type==='bills'&&input?.action==='paid'?'payments.write':spec[type][1]);if(isNote&&!(can(user,'payments.write')||can(user,'bills.write')))throw new HttpError(403,'You cannot edit notes.');await limitMutation(user,'records-update-'+type);if(type==='bills'&&input.action==='paid')return json(await setBillPaid(user,input));if(type==='companies'&&input.action==='sheetColumns')return json(await setSheetColumns(user,input));if(type==='bills'&&input.action==='wastage')return json(await postWastage(user,input));must(input.id,'Record ID required');
   if(type==='payments')throw new HttpError(403,'Payments are append-only; use an adjustment entry');
   if(type==='bills'&&input.action==='billDate')return json(await setBillDate(user,input));
+  if(isNote)return json(await setBillNote(user,input));
   const action=type==='bills'&&['post','cancel','status'].includes(input.action)?input.action:'update';
   if(action!=='update')await authorize(req,'bills.post');
   const firestore=db();
@@ -256,6 +257,21 @@ async function deleteChallan(req){
   tx.create(firestore.collection('audit').doc(),{action:'delete',type:'challans',recordId:id,challanNo:challan.challanNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(challan)});
  });
  return json({ok:true});
+}
+
+// Company Ledger: a free-text note on a bill (plain text only). An empty note removes it.
+async function setBillNote(user,input){
+ must(input.id,'Record ID required');
+ const note=String(input.note??'').replace(/\r\n/g,'\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
+ must(note.length<=3000,'A note can have at most 3000 characters');
+ const firestore=db();const ref=firestore.collection('bills').doc(String(input.id));
+ await firestore.runTransaction(async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists)throw new HttpError(404,'Bill not found');
+  const at=now();
+  tx.update(ref,{ledgerNote:note,ledgerNoteAt:at,ledgerNoteBy:user.uid});
+  tx.create(firestore.collection('audit').doc(),{action:note?'bill-note':'bill-note-removed',type:'bills',recordId:String(input.id),at,by:user.uid});
+ });
+ return {ok:true};
 }
 
 // Bill Entry: change the bill date. The posting date follows it, so Outstanding and Company Ledger use the same date.
