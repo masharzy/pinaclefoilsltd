@@ -26,7 +26,7 @@ const sanitize=(type,x)=>{
   must(txt(x.name,120),'Company name required');
   return {name:txt(x.name,120),shortName:txt(x.shortName,30),openingPaisa:parseTaka(x.openingTaka||0),openingDate:safeDate(x.openingDate)?x.openingDate:'2026-01-01',addressEncrypted:encryptField(x.address||''),phoneEncrypted:encryptField(x.phone||'')};
  }
- if(type==='products'){must(txt(x.name,200),'Product name required');return {name:txt(x.name,200),specification:txt(x.specification,400),unit:txt(x.unit,20)||'kg',active:x.active!==false}}
+ if(type==='products'){must(txt(x.name,200),'Product name required');return {name:txt(x.name,200),nickname:txt(x.nickname,80),active:x.active!==false}}
  if(type==='challans'){
   must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Challan date required');
   const items=(x.items||[]).map(i=>({

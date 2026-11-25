@@ -14,12 +14,16 @@ export async function GET(req){
   const year=Number(params.get('year')||new Date().getFullYear());const month=Number(params.get('month')||new Date().getMonth()+1);
   if(!Number.isInteger(year)||year<2000||year>2100||!Number.isInteger(month)||month<1||month>12)throw new HttpError(400,'Invalid period');
   const prefix=`${year}-${String(month).padStart(2,'0')}`;
-  const [companies,bills,payments,cylinders]=await Promise.all(['companies','bills','payments','cylinders'].map(list));
+  const [companies,bills,payments,cylinders,products]=await Promise.all(['companies','bills','payments','cylinders','products'].map(list));
+  // Bills keep the full product name; reports show the product's short nickname when it has one.
+  const nick=new Map(products.filter(p=>String(p.nickname||'').trim()).map(p=>[String(p.name||'').trim().toLowerCase(),String(p.nickname).trim()]));
+  const shortName=name=>nick.get(String(name||'').trim().toLowerCase())||name;
+  const productNames=b=>(b.items||[]).map(i=>shortName(i.product)).join(', ');
   const companyName=id=>companies.find(x=>x.id===id)?.name||'Unknown company';
   if(type==='bill-entry'){
    const items=bills.filter(b=>isAccountedBill(b)&&b.postingDate?.startsWith(prefix)).sort((a,b)=>String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true})).map(b=>({
     id:b.id,billNo:b.billNo,billDate:b.billDate,challanDate:b.challanDate,challanNo:b.challanNo,poNo:b.poNo||b.orderNo||'',itemCount:(b.items||[]).length,
-    quantityKg:b.netQuantityKg,rateTkPerKg:b.items?.[0]?.rateTkPerKg,amountPaisa:b.subtotalPaisa,vatPaisa:b.vatPaisa,totalPaisa:b.totalPaisa,wastageKg:b.wastageKg,grandQuantityKg:b.grandQuantityKg,productName:(b.items||[]).map(i=>i.product).join(', '),company:companyName(b.companyId),id:b.id
+    quantityKg:b.netQuantityKg,rateTkPerKg:b.items?.[0]?.rateTkPerKg,amountPaisa:b.subtotalPaisa,vatPaisa:b.vatPaisa,totalPaisa:b.totalPaisa,wastageKg:b.wastageKg,grandQuantityKg:b.grandQuantityKg,productName:productNames(b),company:companyName(b.companyId),id:b.id
    }));
    return json({type,year,month,items});
   }
@@ -34,7 +38,7 @@ export async function GET(req){
    const inMonth=d=>String(d||'').startsWith(prefix);
    const billRows=bills.filter(b=>b.companyId===companyId&&isAccountedBill(b)&&inMonth(b.postingDate))
     .sort((a,b)=>String(a.postingDate).localeCompare(String(b.postingDate))||String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true}))
-    .map(b=>({id:b.id,billNo:b.billNo,billDate:b.billDate||b.postingDate,challanDate:b.challanDate||'',poNo:b.poNo||b.orderNo||'',product:(b.items||[]).map(i=>i.product).join(', '),
+    .map(b=>({id:b.id,billNo:b.billNo,billDate:b.billDate||b.postingDate,challanDate:b.challanDate||'',poNo:b.poNo||b.orderNo||'',product:productNames(b),
      netPaisa:Number(b.subtotalPaisa||0),vatPaisa:Number(b.vatPaisa||0),totalPaisa:Number(b.totalPaisa||0),paidPaisa:b.paidPaisa??null,paidDate:b.paidDate||''}));
    const monthPayments=payments.filter(p=>p.companyId===companyId&&inMonth(p.date)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
    const cheques=monthPayments.filter(p=>Number(p.chequePaisa||0)||Number(p.aitPaisa||0)).map(p=>({id:p.id,date:p.date,chequePaisa:Number(p.chequePaisa||0),aitPaisa:Number(p.aitPaisa||0),reference:p.reference||''}));
@@ -74,7 +78,8 @@ export async function GET(req){
    const yearly=ledger.lines.filter(l=>l.date.startsWith(`${year}-`));
    const pre=ledger.lines.filter(l=>l.date<`${year}-01-01`);
    const opening=pre.length?pre.at(-1).balancePaisa:ledger.openingPaisa;
-   return json({type,year,company:company.name,openingPaisa:opening,closingPaisa:yearly.length?yearly.at(-1).balancePaisa:opening,items:yearly});
+   const billById=new Map(bills.filter(b=>b.companyId===companyId&&isAccountedBill(b)).map(b=>[String(b.billNo),b]));
+   return json({type,year,company:company.name,openingPaisa:opening,closingPaisa:yearly.length?yearly.at(-1).balancePaisa:opening,items:yearly.map(l=>l.type==='bill'?{...l,product:productNames(billById.get(String(l.number))||{})}:l)});
   }
   throw new HttpError(404,'Unknown report');
  }catch(e){return handle(e)}
