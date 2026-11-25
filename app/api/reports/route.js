@@ -18,7 +18,7 @@ export async function GET(req){
   // Bills keep the full product name; reports show the product's short nickname when it has one.
   const nick=new Map(products.filter(p=>String(p.nickname||'').trim()).map(p=>[String(p.name||'').trim().toLowerCase(),String(p.nickname).trim()]));
   const shortName=name=>nick.get(String(name||'').trim().toLowerCase())||name;
-  const productNames=b=>(b.items||[]).map(i=>shortName(i.product)).join(', ');
+  const productNames=b=>[...new Set((b.items||[]).map(i=>String(shortName(i.product)||'').trim()).filter(Boolean))].join(', ');
   // Reports show the company's nickname; bills keep the full name.
   const companyName=id=>{const c=companies.find(x=>x.id===id);return c?(String(c.shortName||'').trim()||c.name):'Unknown company'};
   if(type==='bill-entry'){

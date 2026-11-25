@@ -56,8 +56,8 @@ export default function LedgerYear({report}){
 function MonthRows({m,mi,year,lines,row,cell,BF}){
  const n=COLS.length;
  return <>
-  <tr className="ly-month"><td colSpan={n}><strong>{MONTHS[mi]}</strong> {year}</td></tr>
+  <tr className="ly-month"><td colSpan={n}><strong>{MONTHS[mi]}</strong> {year}{lines===0&&<span className="ly-none"> · no entries</span>}</td></tr>
   {mi===0&&<tr className="os-bf-row">{COLS.map((c,j)=>j===0?<td key={j} colSpan={BF}><em>Previous balance brought forward</em></td>:j===BF?<td key={j} className="num"><span className="bf-mark">{money(m.openingPaisa)}</span></td>:j>BF?<td key={j}/>:null)}</tr>}
-  {lines===0?<tr className="ly-empty"><td colSpan={n}>No entries in {MONTHS[mi]}</td></tr>:Array.from({length:lines},(_,i)=><tr key={i}>{row(m,i).map((v,j)=>cell(v,j))}</tr>)}
+  {lines===0?null:Array.from({length:lines},(_,i)=><tr key={i}>{row(m,i).map((v,j)=>cell(v,j))}</tr>)}
  </>;
 }

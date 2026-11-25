@@ -249,3 +249,5 @@
 .portal-shell .ly-month strong{font-weight:800}
 .portal-shell .ly-empty td{color:#555;font-style:italic;background:#fafcfc}
 .portal-shell .ly-table .os-product{white-space:normal;min-width:170px;max-width:240px}
+.portal-shell .data-table .ly-month strong{color:#fff}
+.portal-shell .ly-none{color:#b9d3d1;font-weight:600;font-size:11px}
