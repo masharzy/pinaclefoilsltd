@@ -141,7 +141,7 @@ function BillField({label,type='text',value='',onChange,readOnly=false,note,plac
 const lineDefault=()=>({product:'',quantityKg:'',wastageKg:'0',rateTkPerKg:'0',packingDetails:'',grossWeightKg:'',batchNo:''});
 function documentFormData(editing){return editing?{
   ...editing,items:(editing.items||[]).map(i=>({product:i.product,quantityKg:String(i.quantityKg),wastageKg:String(i.wastageKg||0),rateTkPerKg:String(i.rateTkPerKg||0),packingDetails:i.packingDetails||'',grossWeightKg:i.grossWeightKg??'',batchNo:i.batchNo||''}))
- }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',notes:''}}
+ }:{companyId:'',billDate:'',date:today(),vatPercent:15,items:[lineDefault()],challanId:'',challanNo:'',challanDate:'',poNo:'',poDate:'',orderNo:'',orderDate:'',grnNo:'',grnDate:'',vendorCode:'',vatChallanNo:'',vatChallanDate:'',notes:''}}
 function BillForm({kind,companies,challans,products,editing,onClose,onDone,duplicate=false,onDuplicatePrint}){
  const isBill=kind==='bills';
  const [form,setForm]=useState(()=>documentFormData(editing));
@@ -270,6 +270,8 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,dupli
     <BillField label="Bill Date" type="date" value={form.billDate} onChange={v=>change('billDate',v)}/>
     <BillField label="GR No." value={form.grnNo} onChange={v=>change('grnNo',v)} note="Incepta only"/>
     <BillField label="GR Date" type="date" value={form.grnDate} onChange={v=>change('grnDate',v)} note="Incepta only"/>
+    <BillField label="VAT Challan No." value={form.vatChallanNo} onChange={v=>change('vatChallanNo',v)} note="Optional"/>
+    <BillField label="VAT Challan Date" type="date" value={form.vatChallanDate} onChange={v=>change('vatChallanDate',v)} note="Optional"/>
    </div>
   </div>
   <label className="bill-layout-field bill-company"><span>Name of Client:</span><select aria-label="Name of Client" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -636,12 +638,12 @@ export default function Portal(){
  <input ref={signedInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onChange={uploadSignedCopy} aria-label="Signed copy file"/>
  {previewModel&&<div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPreviewModel(null)}}><div className="dialog document-preview-dialog" role="dialog" aria-modal="true" aria-label="Document preview">
   <div className="dialog-header"><h2>{previewModel.type==='challans'?'Challan':'Bill'} #{previewModel.type==='challans'?previewModel.record.challanNo:previewModel.record.billNo} preview</h2><button onClick={()=>setPreviewModel(null)} aria-label="Close"><Icon name="close"/></button></div>
-  <div className="document-preview-body"><PageFrame model={previewModel} font={docFont.font} fontCss={docFont.fontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
+  <div className="document-preview-body"><PageFrame model={previewModel} font={docFont.font} fontSize={docFont.fontSize} fontCss={docFont.fontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
   <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);setPrinting(true);setPrintModel(model)}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
  </div></div>}
- {pdfModel&&<PageFrame hidden model={pdfModel} font={docFont.font} fontCss={docFont.fontCss} onReady={finishPdf}/>}
+ {pdfModel&&<PageFrame hidden model={pdfModel} font={docFont.font} fontSize={docFont.fontSize} fontCss={docFont.fontCss} onReady={finishPdf}/>}
  {printModel&&<div className="portal-direct-print" ref={printRef} aria-hidden="true">
-  {printModel.type==='challans'?<ChallanDocument {...printModel} font={docFont.font}/>:<BillPrint {...printModel} font={docFont.font}/>}
+  {printModel.type==='challans'?<ChallanDocument {...printModel} font={docFont.font} fontSize={docFont.fontSize}/>:<BillPrint {...printModel} font={docFont.font} fontSize={docFont.fontSize}/>}
  </div>}
  </>
 }

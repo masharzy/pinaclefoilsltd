@@ -4,7 +4,14 @@ import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-for
 import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';
 import {cssFontFamily} from '@/lib/document-font.mjs';
 
-const fontProps=font=>font?{'data-document-font':font,style:{'--document-font':cssFontFamily(font)}}:{};
+const fontProps=(font,size)=>{
+ const props={};
+ const style={};
+ if(font){props['data-document-font']=font;style['--document-font']=cssFontFamily(font)}
+ if(size){props['data-document-size']=String(size);style['--document-size']=size+'px'}
+ if(Object.keys(style).length)props.style=style;
+ return props;
+};
 
 const quantityFormat=new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const formatQuantity=value=>value==null||value===''?'':quantityFormat.format(value);
@@ -31,14 +38,14 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
 }
 
 export function ChallanDocument({record:r,company:c,fields,font}){
- return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"} {...fontProps(font)}>
+ return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"} {...fontProps(font,fontSize)}>
   <div className="challan-heading">
    <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{' '}{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{' '}{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
    <div className="challan-right-meta"><div className="challan-inline"><span>CHALLAN NO:</span>{' '}{fields?.challanNo??r.challanNo}</div>{fields?.serialMessage&&<p className="serial-field-error" role="alert">{fields.serialMessage}</p>}<div className="challan-inline"><span>DATE:</span>{' '}{fields?.date??dateText(r.date)}</div></div>
   </div>
   <div className="challan-customer"><div><span>Name of Client:</span>{' '}{fields?.company??<strong className="document-client-name">{c?.name}</strong>}</div><div><span>Address:</span> {c?.address||''}</div></div>
-  <div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{' '}{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>
+  {(fields||String(r.vatChallanNo??'').trim())&&<div className="challan-vat-reference"><div className="challan-inline"><span>Vat Challan No:</span>{' '}{fields?.vatChallanNo??(r.vatChallanNo||'')}</div></div>}
   <table className="challan-table">
    <colgroup><col style={{width:'10%'}}/><col style={{width:'71%'}}/><col style={{width:'19%'}}/></colgroup>
    <thead><tr><th>SL NO.</th><th>PARTICULARS</th><th>QUANTITY</th></tr></thead>
@@ -65,10 +72,10 @@ export function ChallanDocument({record:r,company:c,fields,font}){
  </article>
 }
 
-export function BillPrint({record:r,company:c,duplicate=r.duplicated===true,font}){
+export function BillPrint({record:r,company:c,duplicate=r.duplicated===true,font,fontSize}){
  const rows=r.items||[];
  const field=(label,value)=><div className="bill-print-field"><strong>{label}:</strong>{' '}{value}</div>;
- return <article className="invoice-paper bill-layout document-print" {...fontProps(font)}>
+ return <article className="invoice-paper bill-layout document-print" {...fontProps(font,fontSize)}>
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
   <div className="bill-layout-meta"><div>
    {field('D. Challan No.',r.challanNo)}
@@ -81,6 +88,8 @@ export function BillPrint({record:r,company:c,duplicate=r.duplicated===true,font
    {field('Bill Date',billDateText(r.billDate))}
    {String(r.grnNo??'').trim()&&field('GR No.',r.grnNo)}
    {String(r.grnDate??'').trim()&&field('GR Date',billDateText(r.grnDate))}
+   {String(r.vatChallanNo??'').trim()&&field('VAT Challan No.',r.vatChallanNo)}
+   {String(r.vatChallanDate??'').trim()&&field('VAT Challan Date',billDateText(r.vatChallanDate))}
   </div></div>
   {field('Name of Client',<strong>{c?.name}</strong>)}
   {field('Address',c?.address)}

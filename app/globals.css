@@ -197,7 +197,7 @@
 .document-print .challan-customer .document-client-name{font-weight:700}
 .document-print .challan-left-meta,.document-print .challan-right-meta{line-height:1.28;overflow-wrap:anywhere}
 .bill-print-field{overflow-wrap:anywhere}
-.bill-amount-in-words{font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.bill-amount-in-words{font-size:14px;margin-top:6mm;overflow-wrap:anywhere}
 .bill-layout-table tbody td:nth-child(3),.challan-table tbody td:last-child{text-align:center}
 .bill-layout-table tbody td:nth-child(3) input,.challan-edit .challan-table tbody td:last-child input{text-align:center}
 .document-print .challan-table .challan-product-row td{padding:1.4mm 1.8mm}
@@ -309,3 +309,8 @@
 .font-toggle input:focus-visible+.font-toggle-track{outline:3px solid #b2b995;outline-offset:2px}
 .font-panel-message{grid-column:1/-1;margin:0;padding:8px 12px;border-radius:7px;background:#edf6ed;border:1px solid #d3e6d5;color:#2d5a43;font-size:12px}
 @media(max-width:900px){.font-panel{grid-template-columns:1fr}.font-select{max-width:none}}
+
+/* Chosen font size: one size for all body text of the bill / challan (the title pill keeps its own). */
+.document-print[data-document-size]{font-size:var(--document-size)!important}
+.document-print[data-document-size] *:not(.challan-title):not(.bill-document-title){font-size:var(--document-size)!important}
+.font-size-select{flex:0 1 130px;min-width:120px}
