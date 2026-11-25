@@ -37,7 +37,7 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
  </table>;
 }
 
-export function ChallanDocument({record:r,company:c,fields,font}){
+export function ChallanDocument({record:r,company:c,fields,font,fontSize}){
  return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"} {...fontProps(font,fontSize)}>
   <div className="challan-heading">
    <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{' '}{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{' '}{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
