@@ -16,7 +16,12 @@ export async function GET(req){
   if(!READERS.some(p=>can(user,p)))throw new HttpError(403,'Insufficient permission');
   const [layouts,fonts]=await Promise.all([db().collection('layouts').get(),db().collection('layout_fonts').get()]);
   const out={bill:null,challan:null,updatedAt:{},fonts:fonts.docs.map(d=>({name:d.data().name,mime:d.data().mime,data:d.data().data}))};
-  layouts.docs.forEach(d=>{if(TYPES.includes(d.id)){out[d.id]=d.data().layout||null;out.updatedAt[d.id]=d.data().updatedAt||''}});
+  layouts.docs.forEach(d=>{
+   if(!TYPES.includes(d.id))return;
+   const data=d.data();
+   try{out[d.id]=data.layoutJson?JSON.parse(data.layoutJson):(data.layout||null)}catch{out[d.id]=null}
+   out.updatedAt[d.id]=data.updatedAt||'';
+  });
   return json(out);
  }catch(e){return handle(e)}
 }
@@ -33,7 +38,7 @@ export async function PUT(req){
   }
   let layout;
   try{layout=sanitizeLayout(input.layout)}catch(e){throw new HttpError(400,e.message||'Layout is not valid.')}
-  await ref.set({layout,updatedAt:now(),by:user.uid});
+  await ref.set({layoutJson:JSON.stringify(layout),updatedAt:now(),by:user.uid});
   await db().collection('audit').add({action:'layout-save',type:input.type,by:user.uid,at:now()});
   return json({ok:true,layout});
  }catch(e){return handle(e)}

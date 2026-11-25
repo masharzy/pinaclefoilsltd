@@ -13,6 +13,8 @@ import {BillPrint,BillTable,ChallanDocument} from './document-layout';
 import {frameToPdf,documentFileName} from '@/lib/document-pdf.mjs';
 import PageFrame from './page-frame';
 import LayoutEditor from './layout-editor';
+import {printLayout,layoutPdf,layoutDocumentHtml} from '@/lib/layout-print.js';
+import {layoutValues,layoutRows} from '@/lib/layout-data.mjs';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
 const NAV=[
@@ -338,6 +340,8 @@ export default function Portal(){
   onSave:async(type,layout)=>{const r=await api('/layouts',{method:'PUT',body:JSON.stringify({type,layout})});setLayoutData(d=>({...(d||{fonts:[]}),[type]:r.layout}));return r.layout},
   onReset:async type=>{await api('/layouts',{method:'PUT',body:JSON.stringify({type,layout:null})});setLayoutData(d=>({...(d||{fonts:[]}),[type]:null}))},
   onUploadFont:async(name,mime,data)=>{await api('/layouts',{method:'POST',body:JSON.stringify({action:'font',name,mime,data})});await reloadLayouts()},
+  loadRecords:async type=>{const kind=type==='challan'?'challans':'bills';const r=await api('/records/'+kind);return (r.items||[]).filter(x=>!x.deletedAt).slice(0,60).map(x=>({id:x.id,label:(kind==='bills'?'Bill '+(x.billNo||''):'Challan '+(x.challanNo||''))+(x.companyName?' · '+x.companyName:'')}))},
+  loadRecordData:async(type,id)=>{const kind=type==='challan'?'challans':'bills';const model=await api('/print/'+encodeURIComponent(id)+'?type='+kind);return {data:layoutDataFor(model),fileName:documentFileName(kind,model.record)}},
   onDeleteFont:async name=>{await api('/layouts',{method:'POST',body:JSON.stringify({action:'deleteFont',name})});await reloadLayouts()}
  }),[]);
  const previewFrameRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
@@ -470,9 +474,14 @@ export default function Portal(){
  },[viewKey,modal,busy]);
  async function printDocument(type,id){
   setPrinting(true);
-  try{setPrintModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
+  try{
+   const model=await api('/print/'+encodeURIComponent(id)+'?type='+type);
+   if(layoutFor(model.type)){await printLayout(layoutFor(model.type),layoutDataFor(model),layoutFontCss);setPrinting(false)}
+   else setPrintModel(model);
+  }
   catch(error){setPrinting(false);safe(error.message)}
  }
+ function layoutDataFor(model){return {values:layoutValues(model.type,model.record,model.company),rows:layoutRows(model.type,model.record)}}
  const documentsLoaded=!!user&&['Bills','Challans'].includes(screen)&&allowed('documents.read');
  useEffect(()=>{if(documentsLoaded)fetchSet('documents',{force:false}).catch(()=>{})},[documentsLoaded,screen]);
  async function previewDocument(type,id){
@@ -481,8 +490,12 @@ export default function Portal(){
  }
  async function pdfDocument(type,id){
   setPdfBusy(true);
-  try{setPdfModel(await api('/print/'+encodeURIComponent(id)+'?type='+type))}
-  catch(error){setPdfBusy(false);safe(error.message)}
+  try{
+   const model=await api('/print/'+encodeURIComponent(id)+'?type='+type);
+   if(layoutFor(model.type)){await layoutPdf(layoutFor(model.type),layoutDataFor(model),layoutFontCss,documentFileName(model.type,model.record));setPdfBusy(false)}
+   else setPdfModel(model);
+  }
+  catch(error){setPdfBusy(false);safe(error.message||'PDF could not be created.')}
  }
  async function finishPdf(frame){
   const model=pdfModel;
@@ -613,7 +626,7 @@ export default function Portal(){
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
  {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo+(r.duplicated?' (Duplicated)':'')},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=>allowed('bills.post')&&allowed('bills.write')?<select aria-label={'Status for bill '+r.billNo+(r.duplicated?' (Duplicated)':'')} disabled={busy} value={r.status==='posted'?'handed':r.status||'draft'} onChange={event=>updateBillStatus(r,event.target.value)}><option value="draft">Draft</option><option value="handed">Handed</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select>:<Pill value={r.status==='posted'?'handed':r.status}/>},{name:'ACTIONS',render:r=>documentActions('bills',r,allowed('bills.write'))}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
- {screen==='Layout Editor'&&allowed('settings.manage')&&(layoutData?<LayoutEditor layouts={{bill:layoutData.bill,challan:layoutData.challan}} fonts={layoutData.fonts||[]} {...layoutActions}/>:<div className="empty-state">Loading layouts…</div>)}
+ {screen==='Layout Editor'&&allowed('settings.manage')&&(layoutData?<LayoutEditor layouts={{bill:layoutData.bill,challan:layoutData.challan}} fonts={layoutData.fonts||[]} fontCss={layoutFontCss} {...layoutActions}/>:<div className="empty-state">Loading layouts…</div>)}
  {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=>documentActions('challans',r,allowed('challans.write'))}]} rows={filterRows(challans).sort((a,b)=>String(b.challanNo??'').localeCompare(String(a.challanNo??''),undefined,{numeric:true}))}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
@@ -654,12 +667,12 @@ export default function Portal(){
  <input ref={signedInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onChange={uploadSignedCopy} aria-label="Signed copy file"/>
  {previewModel&&<div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPreviewModel(null)}}><div className="dialog document-preview-dialog" role="dialog" aria-modal="true" aria-label="Document preview">
   <div className="dialog-header"><h2>{previewModel.type==='challans'?'Challan':'Bill'} #{previewModel.type==='challans'?previewModel.record.challanNo:previewModel.record.billNo} preview</h2><button onClick={()=>setPreviewModel(null)} aria-label="Close"><Icon name="close"/></button></div>
-  <div className="document-preview-body"><PageFrame model={previewModel} layout={layoutFor(previewModel.type)} fontCss={layoutFontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
-  <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);setPrinting(true);setPrintModel(model)}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
+  <div className="document-preview-body">{layoutFor(previewModel.type)?<iframe className="pf-page-frame" title="Document preview" srcDoc={layoutDocumentHtml(layoutFor(previewModel.type),layoutDataFor(previewModel),layoutFontCss)} ref={frame=>{if(frame)previewFrameRef.current=frame}}/>:<PageFrame model={previewModel} onReady={frame=>{previewFrameRef.current=frame}}/>}</div>
+  <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);if(layoutFor(model.type)){printLayout(layoutFor(model.type),layoutDataFor(model),layoutFontCss).catch(error=>safe(error.message))}else{setPrinting(true);setPrintModel(model)}}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
  </div></div>}
- {pdfModel&&<PageFrame hidden model={pdfModel} layout={layoutFor(pdfModel.type)} fontCss={layoutFontCss} onReady={finishPdf}/>}
+ {pdfModel&&<PageFrame hidden model={pdfModel} onReady={finishPdf}/>}
  {printModel&&<div className="portal-direct-print" ref={printRef} aria-hidden="true">
-  {printModel.type==='challans'?<ChallanDocument {...printModel} layout={layoutFor('challans')}/>:<BillPrint {...printModel} layout={layoutFor('bills')}/>}
+  {printModel.type==='challans'?<ChallanDocument {...printModel}/>:<BillPrint {...printModel}/>}
  </div>}
  </>
 }

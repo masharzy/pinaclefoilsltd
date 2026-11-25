@@ -11,7 +11,7 @@ const MARKUP=`
   <div class="grp"><button class="tb" id="undo" title="Undo (Ctrl+Z)">Undo</button><button class="tb" id="redo" title="Redo (Ctrl+Y)">Redo</button></div>
   <div class="grp"><button class="tb" id="zout" aria-label="Zoom out">&minus;</button><span class="zoomval" id="zval">100%</span><button class="tb" id="zin" aria-label="Zoom in">+</button><button class="tb" id="zfit">Fit</button></div>
   <div class="grp"><button class="tb on" id="tSnap" title="Snap to margins, centre and other items">Snap</button><button class="tb" id="tGrid" title="Show a 5 mm grid">Grid</button><button class="tb on" id="tMargins" title="Show page margins">Margins</button></div>
-  <div class="grp" style="margin-left:auto"><button class="tb" id="bPreview">Preview</button><button class="tb" id="bIO">Export / Import</button><button class="tb" id="bUseDefault" title="Go back to the built-in format">Use built-in format</button><button class="tb pri" id="bSave">Save layout</button></div>
+  <div class="grp" style="margin-left:auto"><select id="dataPick" aria-label="Data used for preview and print" title="Data used for Preview, Print and PDF"><option value="">Sample data</option></select><button class="tb" id="bPreview">Preview</button><button class="tb" id="bPrint">Print</button><button class="tb" id="bPdf">PDF</button><button class="tb" id="bIO">Export / Import</button><button class="tb" id="bUseDefault" title="Go back to the built-in format">Use built-in format</button><button class="tb pri" id="bSave">Save layout</button></div>
  </header>
  <div class="ribbon" role="toolbar" aria-label="Text formatting">
   <select id="fFont" aria-label="Font"></select>
@@ -43,16 +43,19 @@ const MARKUP=`
 <div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden><div class="card" id="modalCard"></div></div>`;
 
-export default function LayoutEditor({layouts,fonts,onSave,onReset,onUploadFont,onDeleteFont}){
+export default function LayoutEditor({layouts,fonts,fontCss,onSave,onReset,onUploadFont,onDeleteFont,loadRecords,loadRecordData}){
  const root=useRef(null),editor=useRef(null),handlers=useRef({});
- handlers.current={onSave,onReset,onUploadFont,onDeleteFont};
+ handlers.current={onSave,onReset,onUploadFont,onDeleteFont,loadRecords,loadRecordData,fontCss};
  useEffect(()=>{
   editor.current=mountLayoutEditor(root.current,{
    layouts,fonts,
    onSave:(type,layout)=>handlers.current.onSave(type,layout),
    onReset:type=>handlers.current.onReset(type),
    onUploadFont:(name,mime,data)=>handlers.current.onUploadFont(name,mime,data),
-   onDeleteFont:name=>handlers.current.onDeleteFont(name)
+   onDeleteFont:name=>handlers.current.onDeleteFont(name),
+   loadRecords:type=>handlers.current.loadRecords(type),
+   loadRecordData:(type,id)=>handlers.current.loadRecordData(type,id),
+   fontCss:()=>handlers.current.fontCss||''
   });
   return()=>editor.current?.destroy();
  },[]);
