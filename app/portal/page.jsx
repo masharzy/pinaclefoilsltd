@@ -21,7 +21,7 @@ const NAV=[
  ['Payments & AIT','payments.read','chart'],['Companies','companies.read','box'],['Products','products.read','layers'],
  ['Documents','documents.read','file'],['Staff & Access','staff.manage','user'],['Backups','backups.manage','shield'],['Settings','settings.manage','lock']
 ];
-const SEP={Overview:'WORKSPACE',Bills:'OPERATIONS',Challans:'OPERATIONS','Bill Entry':'ACCOUNTING',Outstanding:'ACCOUNTING','Company Ledger':'ACCOUNTING','Payments & AIT':'ACCOUNTING',Companies:'DIRECTORY',Products:'DIRECTORY',Documents:'FILE MANAGEMENT','Staff & Access':'SYSTEM',Backups:'SYSTEM',Settings:'SYSTEM'};
+const SEP={Overview:'WORKSPACE',Bills:'OPERATIONS',Challans:'OPERATIONS','Layout Editor':'OPERATIONS','Bill Entry':'ACCOUNTING',Outstanding:'ACCOUNTING','Company Ledger':'ACCOUNTING','Payments & AIT':'ACCOUNTING',Companies:'DIRECTORY',Products:'DIRECTORY',Documents:'FILE MANAGEMENT','Staff & Access':'SYSTEM',Backups:'SYSTEM',Settings:'SYSTEM'};
 const today=()=>new Date().toISOString().slice(0,10);const fmt=p=>'৳'+(Number(p||0)/100).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=n=>Number(n||0).toLocaleString('en-BD',{minimumFractionDigits:0,maximumFractionDigits:2});
 const asTk=p=>String(Number(p||0)/100);
