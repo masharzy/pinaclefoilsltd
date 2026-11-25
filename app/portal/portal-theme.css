@@ -239,3 +239,5 @@
 .doc-view-body iframe{width:100%;height:100%;border:0;background:#fff}
 .doc-view-body img{max-width:100%;max-height:100%;object-fit:contain}
 .dialog.doc-view{width:min(1000px,94vw);max-width:none}
+.dialog.signed-list{max-width:760px}
+.dialog.signed-list .data-table{width:100%}
