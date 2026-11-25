@@ -147,8 +147,9 @@ export async function POST(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function PATCH(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-update-'+type);const input=await body(req);must(input.id,'Record ID required');
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-update-'+type);const input=await body(req);if(type==='bills'&&input.action==='wastage')return json(await postWastage(user,input));must(input.id,'Record ID required');
   if(type==='payments')throw new HttpError(403,'Payments are append-only; use an adjustment entry');
+  if(type==='bills'&&input.action==='billDate')return json(await setBillDate(user,input));
   const action=type==='bills'&&['post','cancel','status'].includes(input.action)?input.action:'update';
   if(action!=='update')await authorize(req,'bills.post');
   const firestore=db();
@@ -217,4 +218,44 @@ async function deleteBill(req){
   tx.create(audit,{action:'delete',type:'bills',recordId:id,billNo:bill.billNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(bill)});
  });
  return json({ok:true});
+}
+
+// Bill Entry: change only the bill date. The posting month stays the same, so the bill does not move to another month.
+async function setBillDate(user,input){
+ must(input.id,'Record ID required');
+ must(safeDate(input.billDate),'Choose a valid bill date');
+ const firestore=db();const ref=firestore.collection('bills').doc(String(input.id));
+ await firestore.runTransaction(async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists)throw new HttpError(404,'Bill not found');
+  const at=now();
+  tx.update(ref,{billDate:input.billDate,updatedAt:at,updatedBy:user.uid});
+  tx.create(firestore.collection('audit').doc(),{action:'bill-date',type:'bills',recordId:String(input.id),from:snap.data().billDate||'',to:input.billDate,at,by:user.uid});
+ });
+ return {ok:true};
+}
+// Bill Entry: post the month's wastage for many bills at once. Wastage is weight only; bill amounts do not change.
+// A bill with several products keeps the whole wastage on its first product, as the Excel sheet has one wastage per bill.
+async function postWastage(user,input){
+ const rows=Array.isArray(input.items)?input.items:[];
+ must(rows.length>0&&rows.length<=400,'Nothing to save');
+ const clean=rows.map(r=>({id:String(r.id||''),kg:Number(r.wastageKg)}));
+ must(clean.every(r=>r.id&&Number.isFinite(r.kg)&&r.kg>=0&&r.kg<100000),'Wastage must be a number of 0 or more');
+ const firestore=db();
+ for(let i=0;i<clean.length;i+=200){
+  const part=clean.slice(i,i+200);
+  await firestore.runTransaction(async tx=>{
+   const refs=part.map(r=>firestore.collection('bills').doc(r.id));
+   const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+   const at=now();
+   snaps.forEach((snap,k)=>{
+    if(!snap.exists)throw new HttpError(404,'A bill was not found. Refresh and try again.');
+    const bill=snap.data();
+    const items=(bill.items||[]).map((it,j)=>({...it,wastageKg:j===0?part[k].kg:0}));
+    let calc;try{calc=calculateBill(items,Number(bill.vatPercent??15))}catch(e){throw new HttpError(400,'Bill #'+(bill.billNo||'')+': '+e.message)}
+    tx.update(refs[k],{items:items.map((it,j)=>({...it,wastageKg:calc.items[j].wastageKg})),wastageKg:calc.wastageKg,grandQuantityKg:calc.grandQuantityKg,updatedAt:at,updatedBy:user.uid});
+   });
+   tx.create(firestore.collection('audit').doc(),{action:'wastage-post',type:'bills',count:part.length,at,by:user.uid});
+  });
+ }
+ return {ok:true,count:clean.length};
 }

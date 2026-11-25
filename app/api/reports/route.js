@@ -18,7 +18,7 @@ export async function GET(req){
   const companyName=id=>companies.find(x=>x.id===id)?.name||'Unknown company';
   if(type==='bill-entry'){
    const items=bills.filter(b=>isAccountedBill(b)&&b.postingDate?.startsWith(prefix)).sort((a,b)=>String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true})).map(b=>({
-    billNo:b.billNo,billDate:b.billDate,challanDate:b.challanDate,challanNo:b.challanNo,poNo:b.poNo,
+    id:b.id,billNo:b.billNo,billDate:b.billDate,challanDate:b.challanDate,challanNo:b.challanNo,poNo:b.poNo||b.orderNo||'',itemCount:(b.items||[]).length,
     quantityKg:b.netQuantityKg,rateTkPerKg:b.items?.[0]?.rateTkPerKg,amountPaisa:b.subtotalPaisa,vatPaisa:b.vatPaisa,totalPaisa:b.totalPaisa,wastageKg:b.wastageKg,grandQuantityKg:b.grandQuantityKg,productName:(b.items||[]).map(i=>i.product).join(', '),company:companyName(b.companyId),id:b.id
    }));
    return json({type,year,month,items});

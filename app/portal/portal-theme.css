@@ -85,3 +85,13 @@
 @media print{.bill-calendar-popup{display:none}}
 
 .bill-calendar-heading{gap:4px}.bill-calendar-heading select{width:auto;min-width:0;padding:3px;background:white;border:1px solid #aebcca;color:inherit;font:inherit}
+
+/* Bill Entry */
+.portal-shell .be-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.portal-shell .be-hint{font-size:11.5px;color:#6f8274}
+.portal-shell .be-date{border:1px solid #dbe4dc;background:#fff;padding:5px 6px;font-size:12px;border-radius:4px;color:#2e4a3b}
+.portal-shell .be-date:hover{border-color:#9fb9a6}
+.portal-shell .be-wastage-input{width:92px;text-align:right;border:1px solid #c9d8cc;background:#fffbe8;padding:6px 7px;font-size:12px;border-radius:4px;font-variant-numeric:tabular-nums}
+.portal-shell .be-wastage-input:focus{outline:2px solid #2f6b52;outline-offset:0;background:#fff}
+.portal-shell .be-note{display:block;font-size:9.5px;color:#8a7a45;margin-top:3px;white-space:normal}
+.portal-shell .be-total td{background:#f3f7f2;font-weight:800;color:#24402f;border-top:2px solid #d6e2d8}
