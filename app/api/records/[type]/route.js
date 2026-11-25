@@ -9,7 +9,7 @@ import {validChallanItems} from '@/lib/challan-format.mjs';
 import {encryptField,decryptField} from '@/lib/crypto';
 import {txt,safeDate,now} from '@/lib/helpers';
 import {COMPANY} from '@/lib/company';
-import {can} from '@/lib/permissions';
+import {can,canDeleteBills} from '@/lib/permissions';
 export const runtime='nodejs';
 const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
 const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
@@ -200,7 +200,8 @@ export async function DELETE(req,{params}){
 // A copy is kept only in the audit log, which the app never shows, so a mistake can still be traced.
 async function deleteBill(req){
  sameOrigin(req);
- const user=await authorize(req,'bills.delete');
+ const user=await authorize(req);
+ if(!canDeleteBills(user))throw new HttpError(403,'Only the Owner or an Administrator can delete bills.');
  await limitMutation(user,'records-delete-bills');
  const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
  const confirmNo=String(new URL(req.url).searchParams.get('confirm')||'');

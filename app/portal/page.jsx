@@ -347,6 +347,8 @@ export default function Portal(){
  const previewFrameRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
  const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
  const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
+ // Only the Owner or an Administrator sees Delete (the server checks the same).
+ const canDelete=!!user&&['owner','admin'].includes(user.role);
  const items=n=>cache[n]?.items||[];
  const companies=items('companies'),bills=items('bills'),challans=items('challans'),products=items('products'),payments=items('payments'),docs=items('documents'),staff=items('staff');
  const cname=id=>companies.find(x=>x.id===id)?.name||'—';
@@ -552,7 +554,7 @@ export default function Portal(){
    {canEdit&&<Action disabled={pdfBusy} onClick={()=>pdfDocument(type,r.id)}>PDF</Action>}
    {canEdit&&allowed('documents.write')&&<Action disabled={uploading} onClick={()=>chooseSignedCopy(type,r)}>Upload</Action>}
    {signed.length>0&&<Action onClick={()=>getDocument(signed[0])}>{'Signed ('+signed.length+')'}</Action>}
-   {type==='bills'&&allowed('bills.delete')&&<Action danger onClick={()=>deleteBill(r)}>Delete</Action>}
+   {type==='bills'&&canDelete&&<Action danger onClick={()=>deleteBill(r)}>Delete</Action>}
   </div>;
  }
  useEffect(()=>{

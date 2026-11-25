@@ -14,7 +14,8 @@ test('factory staff can create and print but never edit, post or upload',()=>{
  assert.ok(PERMISSIONS.includes('bills.create')&&PERMISSIONS.includes('challans.create'));
 });
 test('only owner and admin can delete bills permanently',async()=>{
- const {ROLE_PRESETS}=await import('../lib/permissions.js');
- assert.ok(ROLE_PRESETS.owner.includes('bills.delete')&&ROLE_PRESETS.admin.includes('bills.delete'));
- for(const role of ['manager','billing','accounts','viewer','factory','staff'])assert.ok(!ROLE_PRESETS[role].includes('bills.delete'),role);
+ const {canDeleteBills}=await import('../lib/permissions.js');
+ assert.ok(canDeleteBills({active:true,role:'owner'})&&canDeleteBills({active:true,role:'admin',permissions:[]}));
+ for(const role of ['manager','billing','accounts','viewer','factory','staff'])assert.ok(!canDeleteBills({active:true,role,permissions:PERMISSIONS}),role);
+ assert.ok(!canDeleteBills({active:false,role:'admin'}));
 });
