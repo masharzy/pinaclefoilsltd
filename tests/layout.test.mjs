@@ -36,3 +36,14 @@ test('fields show their value while designing and are saved back as fields',()=>
  const edited='<span style="font-size:20px">'+shown+'</span>';
  assert.equal(stripHighlight(edited),'<span style="font-size:20px"><b>Name:</b> {clientName} and {grNo}</span>');
 });
+test('challan item row: Box and Gross Wt halves, empty parts dropped, old layouts migrated',()=>{
+ const t=makeTemplate('challan');
+ t.els.find(e=>e.bind).cells[1]=['01.','old text','1 Kg.'];
+ const L=sanitizeLayout(t);
+ assert.ok(L.els.find(e=>e.bind).cells[1][1].includes('{grossWt}'));
+ const rec={items:[{product:'Foil',packingDetails:'01',grossWeightKg:5,quantityKg:5},{product:'Foil 2',grossWeightKg:3,quantityKg:3}]};
+ const html=layoutPageHtml(L,{values:layoutValues('challans',rec,{name:'X'}),rows:layoutRows('challans',rec)});
+ assert.ok(html.includes('Box : 01')&&html.includes('Gross Wt : 5.00 Kg.')&&html.includes('Gross Wt : 3.00 Kg.'));
+ assert.ok(!html.includes('Batch No.'));
+ assert.ok(html.includes('grid-template-columns:1fr 1fr'));
+});
