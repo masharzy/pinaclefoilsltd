@@ -83,7 +83,7 @@ export function CompanySheet({sheet,year,month,canPay,canEditCompany,onSavePaid,
   C('Cheque','Cheque Amount',i=>cheques[i]?amount(cheques[i].chequePaisa||null):'',()=>amount(tot.chequePaisa),i=>cheques[i]?amount(cheques[i].chequePaisa||null):'',{num:true}),
   C('Cheque','Date',i=>day(cheques[i]?.date),null,i=>day(cheques[i]?.date)),
   C('Cheque','AIT',i=>cheques[i]?.aitPaisa?amount(cheques[i].aitPaisa):'',()=>amount(tot.aitPaisa),i=>cheques[i]?.aitPaisa?amount(cheques[i].aitPaisa):'',{num:true}),
-  C('Balance',bf,()=>'',()=><strong>{amount(sheet.closingPaisa)}</strong>,()=>'',{num:true,bf:true,cls:'',totalCls:'os-closing'}),
+  C('Balance',bf,()=>'',()=><span className="bf-mark">{amount(sheet.closingPaisa)}</span>,()=>'',{num:true,bf:true,cls:'',totalCls:''}),
   C('Cylinder','Cylinder Bill No',i=>cylinders[i]?.billNo??'',null,i=>cylinders[i]?.billNo??''),
   C('Cylinder','Date',i=>day(cylinders[i]?.date),null,i=>day(cylinders[i]?.date)),
   C('Cylinder','Product',i=>cylinders[i]?.product??'',null,i=>cylinders[i]?.product??''),
@@ -130,7 +130,7 @@ export function CompanySheet({sheet,year,month,canPay,canEditCompany,onSavePaid,
     <tr>{columns.map((c,j)=><th key={j} className={c.center?'os-center':c.num?'num':''}>{c.head}</th>)}</tr>
    </thead>
    <tbody>
-    <tr className="os-bf-row">{bfIndex>0&&<td colSpan={bfIndex}><em>Previous balance brought forward</em></td>}<td className="num"><strong>{amount(sheet.openingPaisa)}</strong></td>{columns.length-bfIndex-1>0&&<td colSpan={columns.length-bfIndex-1}></td>}</tr>
+    <tr className="os-bf-row">{bfIndex>0&&<td colSpan={bfIndex}><em>Previous balance brought forward</em></td>}<td className="num"><span className="bf-mark">{amount(sheet.openingPaisa)}</span></td>{columns.length-bfIndex-1>0&&<td colSpan={columns.length-bfIndex-1}></td>}</tr>
     {Array.from({length:rows},(_,i)=>{
      const b=bills[i];const editing=b&&paidEdit?.id===b.id;
      const cells=[];

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Nunito+Sans:wght@400;600;700;800&family=Bricolage+Grotesque:wght@400;600;700;800&display=swap');
 .portal-shell{background:#EDEFF1;color:#0D1117;font-family:'Bricolage Grotesque',system-ui,sans-serif;min-height:100vh}
 .portal-shell :is(button,input,select,textarea){font-family:inherit}
 .portal-shell :is(button,a,input,select,textarea):focus-visible{outline:2px solid #1F3FBF;outline-offset:2px}
@@ -135,3 +135,99 @@
 .portal-shell .os-cyl-actions{display:flex;gap:8px}
 .portal-shell .os-center{text-align:center}
 .portal-shell .outstanding-detail{margin-bottom:26px}
+
+/* ===== Redesign v2 (approved preview, Nov 2026): teal workspace, deep black text, icon actions ===== */
+.portal-shell{background:#e4eeed;color:#111;font-family:'Nunito Sans',Arial,sans-serif}
+.portal-shell .portal-sidebar{background:#0e3b3d;border-right:0;width:248px;padding:0 14px 16px;box-sizing:border-box}
+.portal-shell .portal-main{margin-left:248px;width:calc(100% - 248px)}
+.portal-shell .pf-brand{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 0 18px;border-bottom:1px solid #1f5254;text-align:center}
+.portal-shell .pf-brand img{width:76px;height:auto;display:block;background:#fff;border-radius:6px;padding:4px}
+.portal-shell .pf-brand strong{font:800 13px/1.2 'Nunito',Arial,sans-serif;color:#fff;letter-spacing:.06em}
+.portal-shell .pf-brand small{font-size:10.5px;color:#8fb5b3;margin-top:-4px}
+.portal-shell .sidebar-label{color:#7fa9a8;font-size:10px;font-weight:800;letter-spacing:.14em;margin:16px 12px 6px}
+.portal-shell .sidebar-menu{padding:0}
+.portal-shell .sidebar-menu button{color:#c9dedd;border-radius:8px;min-height:0;font-size:13.5px;font-weight:700;padding:10px 12px;gap:12px}
+.portal-shell .sidebar-menu button svg{color:currentColor;flex:0 0 18px}
+.portal-shell .sidebar-menu button:hover:not(.active){background:#164a4c;color:#fff}
+.portal-shell .sidebar-menu button.active{background:#ffffff;color:#0e3b3d;font-weight:800}
+.portal-shell .sidebar-bottom{border-color:#1f5254;padding:14px 0 0}
+.portal-shell .sidebar-signout{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:#f2a39b;font:700 13.5px 'Nunito Sans',Arial,sans-serif;padding:10px 12px;border-radius:8px;cursor:pointer}
+.portal-shell .sidebar-signout:hover{background:#164a4c;color:#ffc2bb}
+.portal-shell .sidebar-bottom p{color:#6f9997;font-size:10.5px;padding:6px 12px 0}
+.portal-shell .portal-top{background:transparent;border-bottom:0;height:64px;padding:0 32px}
+.portal-shell .portal-top .breadcrumb{color:#333;font-size:12.5px}
+.portal-shell .portal-top .breadcrumb strong{color:#000!important}
+.portal-shell .portal-top .user-menu{color:#222;font-size:12.5px;font-weight:700;gap:12px}
+.portal-shell .top-date{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #cfdfdd;border-radius:999px;padding:7px 14px;color:#222}
+.portal-shell .top-avatar{width:38px;height:38px;border-radius:50%;background:#0f5d5f;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:0 0 38px}
+.portal-shell .portal-body{padding:6px 32px 40px;max-width:1560px}
+.portal-shell .page-heading{margin-bottom:18px;align-items:flex-start}
+.portal-shell .heading-title{display:flex;align-items:center;gap:10px;color:#0f5d5f}
+.portal-shell .page-heading h1{font:900 26px/1.1 'Nunito',Arial,sans-serif;letter-spacing:0;color:#000;margin:0}
+.portal-shell .page-heading p{margin:6px 0 0 36px;color:#333;font-size:13px}
+.portal-shell .portal-refresh-actions{display:flex;gap:10px;flex-wrap:wrap}
+.portal-shell .primary-action,.portal-shell .secondary-action,.portal-shell .danger-action{font-family:'Nunito Sans',Arial,sans-serif;font-weight:800;border-radius:8px;font-size:13px}
+.portal-shell .primary-action{background:#0f5d5f;border:1px solid #0f5d5f;color:#fff;box-shadow:0 2px 6px rgba(15,93,95,.25)}
+.portal-shell .primary-action:hover{background:#0a4446;border-color:#0a4446}
+.portal-shell .secondary-action{background:#fff;border:1px solid #0f5d5f;color:#0f5d5f}
+.portal-shell .secondary-action:hover{background:#eef6f5;border-color:#0a4446;color:#0a4446}
+.portal-shell .danger-action{background:#fff1ef;border:1px solid #e8b9b6;color:#a12a22}
+.portal-shell .has-icon{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px}
+.portal-shell .stat-card,.portal-shell .data-card,.portal-shell .panel{border:1px solid #d3e2e0;border-radius:12px;background:#fff}
+.portal-shell .data-card{padding:18px}
+.portal-shell .toolbar :is(input,select){border-radius:8px;border-color:#c8dad8;background:#fff;color:#111;font-weight:600;font-size:13px;min-height:40px}
+.portal-shell .search-row{justify-content:space-between;align-items:center}
+.portal-shell .search-row>input{flex:0 1 460px;min-width:220px}
+.portal-shell .search-row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.portal-shell .table-scroll{border:1px solid #d3e2e0;border-radius:10px;overflow:auto}
+.portal-shell .data-table{font-size:13px}
+.portal-shell .data-table th{background:#0e3b3d;color:#fff;border-bottom:0;font-size:11px;font-weight:800;letter-spacing:.06em;padding:13px 12px}
+.portal-shell .data-table td{color:#111;border-bottom:1px solid #e3ecea;padding:10px 12px}
+.portal-shell .data-table tbody tr:hover{background:#f3f8f7}
+.portal-shell .data-table td strong{color:#000}
+.portal-shell .pill{border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;text-transform:capitalize}
+.portal-shell .pill-draft{background:#fef3c7;color:#92400e}
+.portal-shell .pill-handed,.portal-shell .pill-posted{background:#dbeafe;color:#1e40af}
+.portal-shell .pill-paid,.portal-shell .pill-active,.portal-shell .pill-delivered{background:#dcfce7;color:#166534}
+.portal-shell .pill-cancelled,.portal-shell .pill-inactive{background:#fee2e2;color:#991b1b}
+.portal-shell .pill-billed{background:#ccfbf1;color:#115e59}
+.portal-shell .icon-actions{display:flex;justify-content:flex-end;gap:6px;align-items:center}
+.portal-shell .icon-action{position:relative;width:30px;height:30px;border-radius:7px;border:0;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:filter .15s,transform .15s}
+.portal-shell .icon-action:hover{filter:brightness(.9);transform:translateY(-1px)}
+.portal-shell .icon-action:disabled{opacity:.5;cursor:wait;transform:none}
+.portal-shell .ia-edit{background:#d97706}.portal-shell .ia-print{background:#0f766e}.portal-shell .ia-eye{background:#2563eb}.portal-shell .ia-pdf{background:#7c3aed}.portal-shell .ia-upload{background:#0e7490}.portal-shell .ia-signed{background:#15803d}.portal-shell .ia-trash{background:#dc2626}.portal-shell .ia-down{background:#0f766e}
+.portal-shell .ia-count{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;border-radius:8px;background:#000;color:#fff;font-size:10px;font-weight:800;line-height:16px;padding:0 3px;box-sizing:border-box}
+.portal-shell .stat-card.kpi{display:flex;gap:14px;align-items:flex-start;padding:18px;min-height:0}
+.portal-shell .kpi-icon{width:44px;height:44px;border-radius:10px;color:#fff;display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 44px;margin:0!important}
+.portal-shell .stat-card.kpi .label{font-size:12px;font-weight:800;color:#333}
+.portal-shell .stat-card.kpi strong{font:900 24px/1.2 'Nunito',Arial,sans-serif;letter-spacing:0;color:#000;margin-top:4px;font-variant-numeric:tabular-nums}
+.portal-shell .stat-card.kpi>div>span{font-size:11.5px;color:#333;margin-top:3px}
+.portal-shell .panel{padding:18px}
+.portal-shell .panel h3{font:800 15px 'Nunito',Arial,sans-serif;color:#000;margin:0 0 14px}
+.portal-shell .overview-panels{align-items:start}
+.portal-shell .owed-list{display:grid;gap:14px}
+.portal-shell .owed-list>div>div{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.portal-shell .owed-list span{font-weight:700;color:#111}
+.portal-shell .owed-list strong{font-weight:800;color:#000;font-variant-numeric:tabular-nums}
+.portal-shell .owed-list i{display:block;height:6px;background:#e3ecea;border-radius:99px;margin-top:6px}
+.portal-shell .owed-list b{display:block;height:6px;background:#0f5d5f;border-radius:99px}
+.portal-shell .link-action{border:0;background:none;color:#0f5d5f;font-weight:800;font-size:12.5px;padding:0;margin-top:14px;cursor:pointer}
+.portal-shell .link-action:hover{color:#0a4446;text-decoration:underline}
+.portal-shell .dashboard-footnote,.portal-shell .small-note,.portal-shell .be-hint,.portal-shell .os-title span,.portal-shell .os-sheet-head span{color:#333}
+/* Bill Entry: compact, table only as wide as its content */
+.portal-shell .be-table{width:auto}
+.portal-shell .be-table th,.portal-shell .be-table td{padding:8px 10px}
+.portal-shell .be-total td{background:#eaf3f1;color:#000}
+/* Outstanding: centred serial no., only opening & closing BF values highlighted */
+.portal-shell .os-center{text-align:center;width:1%}
+.portal-shell .os-title strong{font-family:'Nunito',Arial,sans-serif;color:#000}
+.portal-shell .os-link{color:#000;font-weight:800;border-bottom-color:#8bb3b0}
+.portal-shell .os-band th{background:#164a4c;color:#fff;border-left:1px solid #2a6366}
+.portal-shell .os-bf-row td{background:transparent;color:#333}
+.portal-shell .os-total td{background:#eaf3f1;color:#000;border-top:2px solid #c9dcd9}
+.portal-shell .os-closing{background:transparent}
+.portal-shell .os-sheet{border:1px solid #d3e2e0;border-radius:12px;background:#f6faf9}
+.portal-shell .os-sheet-head h3{font-family:'Nunito',Arial,sans-serif;color:#000}
+.portal-shell .os-cols{color:#222}
+.portal-shell .bf-mark{display:inline-block;background:#fff1c9;border:1px solid #ecd28a;border-radius:5px;padding:2px 7px;font-weight:800;color:#000}
+@media(max-width:900px){.portal-shell .portal-main{margin-left:0;width:100%}.portal-shell .portal-sidebar{width:min(280px,85vw)}.portal-shell .portal-top{padding:0 16px;background:#fff}.portal-shell .top-name,.portal-shell .top-date{display:none}.portal-shell .portal-body{padding:16px}}
