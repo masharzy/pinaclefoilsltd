@@ -2,16 +2,8 @@ import {documentDateText as billDateText} from '@/lib/bill-date.mjs';
 import {takaInWords} from '@/lib/accounting.mjs';
 import {challanDate as dateText,challanWeight as weight} from '@/lib/challan-format.mjs';
 import {MAX_DOCUMENT_PRODUCTS} from '@/lib/document-print.mjs';
-import {cssFontFamily} from '@/lib/document-font.mjs';
-
-const fontProps=(font,size)=>{
- const props={};
- const style={};
- if(font){props['data-document-font']=font;style['--document-font']=cssFontFamily(font)}
- if(size){props['data-document-size']=String(size);style['--document-size']=size+'px'}
- if(Object.keys(style).length)props.style=style;
- return props;
-};
+import {layoutPageHtml} from '@/lib/layout-render.mjs';
+import {layoutValues,layoutRows} from '@/lib/layout-data.mjs';
 
 const quantityFormat=new Intl.NumberFormat('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
 const formatQuantity=value=>value==null||value===''?'':quantityFormat.format(value);
@@ -37,8 +29,13 @@ export function BillTable({items,vatPercent,calculation,renderItem}){
  </table>;
 }
 
-export function ChallanDocument({record:r,company:c,fields,font,fontSize}){
- return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"} {...fontProps(font,fontSize)}>
+export function LayoutDocument({layout,type,record,company}){
+ return <article className="layout-paper document-print" data-layout-doc="1" style={{position:'relative',width:'210mm',height:'296.6mm',overflow:'hidden',background:'#fff',color:'#171717',fontFamily:'Arial,Helvetica,sans-serif'}} dangerouslySetInnerHTML={{__html:layoutPageHtml(layout,{values:layoutValues(type,record,company),rows:layoutRows(type,record)})}}/>;
+}
+
+export function ChallanDocument({record:r,company:c,fields,layout}){
+ if(layout&&!fields)return <LayoutDocument layout={layout} type="challans" record={r} company={c}/>;
+ return <article className={fields?"challan-paper challan-edit":"challan-paper document-print"} >
   <div className="challan-heading">
    <div className="challan-left-meta"><div className="challan-inline"><span>ORDER NO.:</span>{' '}{fields?.orderNo??(r.orderNo||r.poNo||'')}</div><div className="challan-inline"><span>DATE:</span>{' '}{fields?.orderDate??dateText(r.orderDate||r.poDate)}</div></div>
    <div className="challan-title">CHALLAN</div>
@@ -72,10 +69,11 @@ export function ChallanDocument({record:r,company:c,fields,font,fontSize}){
  </article>
 }
 
-export function BillPrint({record:r,company:c,duplicate=r.duplicated===true,font,fontSize}){
+export function BillPrint({record:r,company:c,duplicate=r.duplicated===true,layout}){
+ if(layout)return <LayoutDocument layout={layout} type="bills" record={r} company={c}/>;
  const rows=r.items||[];
  const field=(label,value)=><div className="bill-print-field"><strong>{label}:</strong>{' '}{value}</div>;
- return <article className="invoice-paper bill-layout document-print" {...fontProps(font,fontSize)}>
+ return <article className="invoice-paper bill-layout document-print" >
   <div className="bill-title-row"><h3 className="bill-document-title">{duplicate?'Duplicate Bill':'Bill'}</h3></div>
   <div className="bill-layout-meta"><div>
    {field('D. Challan No.',r.challanNo)}

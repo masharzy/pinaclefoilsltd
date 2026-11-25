@@ -12,11 +12,11 @@ import {MAX_DOCUMENT_PRODUCTS,printA4Document} from '@/lib/document-print.mjs';
 import {BillPrint,BillTable,ChallanDocument} from './document-layout';
 import {frameToPdf,documentFileName} from '@/lib/document-pdf.mjs';
 import PageFrame from './page-frame';
-import FontPicker,{useDocumentFont} from './font-picker';
+import LayoutEditor from './layout-editor';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
 const NAV=[
- ['Overview','dashboard.read','chart'],['Bills','bills.read','file'],['Challans','challans.read','file'],
+ ['Overview','dashboard.read','chart'],['Bills','bills.read','file'],['Challans','challans.read','file'],['Layout Editor','settings.manage','file'],
  ['Bill Entry','billentry.read','file'],['Outstanding','outstanding.read','chart'],['Company Ledger','ledger.read','chart'],
  ['Payments & AIT','payments.read','chart'],['Companies','companies.read','box'],['Products','products.read','layers'],
  ['Documents','documents.read','file'],['Staff & Access','staff.manage','user'],['Backups','backups.manage','shield'],['Settings','settings.manage','lock']
@@ -324,7 +324,22 @@ export default function Portal(){
  const [printing,setPrinting]=useState(false);
  const [previewModel,setPreviewModel]=useState(null),[pdfModel,setPdfModel]=useState(null),[pdfBusy,setPdfBusy]=useState(false),[uploading,setUploading]=useState(false);
  const [drive,setDrive]=useState(null);
- const docFont=useDocumentFont();
+ const [layoutData,setLayoutData]=useState(null);
+ const layoutFor=type=>layoutData?(type==='challans'?layoutData.challan:layoutData.bill):null;
+ const layoutFontCss=useMemo(()=>(layoutData?.fonts||[]).map(f=>'@font-face{font-family:"'+String(f.name).replace(/["\\]/g,'')+'";src:url(data:'+f.mime+';base64,'+f.data+')}').join('\n'),[layoutData?.fonts]);
+ useEffect(()=>{if(user)api('/layouts').then(setLayoutData).catch(()=>setLayoutData({bill:null,challan:null,fonts:[]}))},[user]);
+ useEffect(()=>{
+  let style=document.getElementById('layout-doc-fonts');
+  if(!style){style=document.createElement('style');style.id='layout-doc-fonts';document.head.appendChild(style)}
+  style.textContent=layoutFontCss;
+ },[layoutFontCss]);
+ const reloadLayouts=async()=>setLayoutData(await api('/layouts'));
+ const layoutActions=useMemo(()=>({
+  onSave:async(type,layout)=>{const r=await api('/layouts',{method:'PUT',body:JSON.stringify({type,layout})});setLayoutData(d=>({...(d||{fonts:[]}),[type]:r.layout}));return r.layout},
+  onReset:async type=>{await api('/layouts',{method:'PUT',body:JSON.stringify({type,layout:null})});setLayoutData(d=>({...(d||{fonts:[]}),[type]:null}))},
+  onUploadFont:async(name,mime,data)=>{await api('/layouts',{method:'POST',body:JSON.stringify({action:'font',name,mime,data})});await reloadLayouts()},
+  onDeleteFont:async name=>{await api('/layouts',{method:'POST',body:JSON.stringify({action:'deleteFont',name})});await reloadLayouts()}
+ }),[]);
  const previewFrameRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
  const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
  const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
@@ -569,7 +584,7 @@ export default function Portal(){
  if(!user)return <div style={{padding:45}}><p>{error||'Access denied.'}</p><a href="/login">Return to login</a></div>;
  const available=NAV.filter(n=>allowed(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&allowed('reports.read')));
  const headingAction={Bills:allowed('bills.write')||allowed('bills.create')?'New Bill':null,Challans:allowed('challans.write')||allowed('challans.create')?'New Challan':null,Companies:allowed('companies.write')?'New Company':null,Products:allowed('products.write')?'New Product':null,'Payments & AIT':allowed('payments.write')?'Post Payment':null,Documents:allowed('documents.write')?'Upload Document':null,'Staff & Access':null,Backups:allowed('backups.manage')?'Backup Now':null}[screen];
- const headingDesc={Overview:'Your operations at a glance.',Bills:'Create, review and post invoices.',Challans:'Delivery documentation and serial tracking.','Bill Entry':'Excel-style register organised by year and month.',Outstanding:'Company-by-company monthly receivables.','Company Ledger':'Annual ledger with rolling balances.','Payments & AIT':'Company-level receipts, AIT and adjustments.',Companies:'Customers, contacts and opening balances.',Products:'Your reusable product catalogue.',Documents:'Private files securely stored in Google Drive.','Staff & Access':'Manage accounts and exact permissions.',Backups:'Encrypted, restorable Google Drive archives.',Settings:'Company identity and sequential numbering.'}[screen];
+ const headingDesc={Overview:'Your operations at a glance.',Bills:'Create, review and post invoices.',Challans:'Delivery documentation and serial tracking.','Bill Entry':'Excel-style register organised by year and month.',Outstanding:'Company-by-company monthly receivables.','Company Ledger':'Annual ledger with rolling balances.','Payments & AIT':'Company-level receipts, AIT and adjustments.',Companies:'Customers, contacts and opening balances.',Products:'Your reusable product catalogue.',Documents:'Private files securely stored in Google Drive.','Staff & Access':'Manage accounts and exact permissions.',Backups:'Encrypted, restorable Google Drive archives.','Layout Editor':'Design the paper format of bills and challans.',Settings:'Company identity and sequential numbering.'}[screen];
  const latestBills=bills.filter(isAccountedBill);
  const outstandingTotal=companies.reduce((sum,c)=>sum+Number(c.openingPaisa||0),0)+latestBills.reduce((sum,b)=>sum+b.totalPaisa,0)+payments.reduce((sum,p)=>sum+(p.cylinderPaisa||0)-(p.chequePaisa||0)-(p.aitPaisa||0)-(p.rejectPaisa||0),0);
  const nowMonth=today().slice(0,7),monthlyBills=latestBills.filter(b=>b.postingDate?.startsWith(nowMonth));
@@ -597,8 +612,9 @@ export default function Portal(){
   <div className="panel-grid"><div className="panel"><h3>Recent bills</h3><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'POSTING DATE',key:'postingDate'},{name:'TOTAL',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=><Pill value={r.status}/>}]} rows={bills.slice(0,8)}/></div><div className="panel"><h3>Operations</h3><div style={{display:'grid',gap:10}}>{[['Bills','Create or post a bill'],['Challans','Document a delivery'],['Outstanding','Review monthly dues'],['Company Ledger','Review annual balances']].filter(x=>available.some(n=>n[0]===x[0])).map(x=><button key={x[0]} className="secondary-action" style={{textAlign:'left',padding:14,display:'flex',justifyContent:'space-between'}} onClick={()=>navTo(x[0])}><span><strong style={{display:'block'}}>{x[0]}</strong><small>{x[1]}</small></span><Icon name="arrow" size={16}/></button>)}</div></div></div>
   <p className="dashboard-footnote">Values use the Excel accounting convention: outstanding = opening + posted bills + cylinder adjustment − cheque − AIT − reject.</p>
  </>}
- {screen==='Bills'&&<div className="data-card"><FontPicker state={docFont}/><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo+(r.duplicated?' (Duplicated)':'')},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=>allowed('bills.post')&&allowed('bills.write')?<select aria-label={'Status for bill '+r.billNo+(r.duplicated?' (Duplicated)':'')} disabled={busy} value={r.status==='posted'?'handed':r.status||'draft'} onChange={event=>updateBillStatus(r,event.target.value)}><option value="draft">Draft</option><option value="handed">Handed</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select>:<Pill value={r.status==='posted'?'handed':r.status}/>},{name:'ACTIONS',render:r=>documentActions('bills',r,allowed('bills.write'))}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
- {screen==='Challans'&&<div className="data-card"><FontPicker state={docFont}/><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=>documentActions('challans',r,allowed('challans.write'))}]} rows={filterRows(challans).sort((a,b)=>String(b.challanNo??'').localeCompare(String(a.challanNo??''),undefined,{numeric:true}))}/></div>}
+ {screen==='Bills'&&<div className="data-card"><div className="toolbar"><input placeholder="Search bills / company…" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'BILL NO',render:r=>'#'+r.billNo+(r.duplicated?' (Duplicated)':'')},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'BILL DATE',render:r=>r.billDate||'Not selected'},{name:'POSTED PERIOD',key:'postingDate'},{name:'AMOUNT',render:r=>fmt(r.totalPaisa),num:true},{name:'STATUS',render:r=>allowed('bills.post')&&allowed('bills.write')?<select aria-label={'Status for bill '+r.billNo+(r.duplicated?' (Duplicated)':'')} disabled={busy} value={r.status==='posted'?'handed':r.status||'draft'} onChange={event=>updateBillStatus(r,event.target.value)}><option value="draft">Draft</option><option value="handed">Handed</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select>:<Pill value={r.status==='posted'?'handed':r.status}/>},{name:'ACTIONS',render:r=>documentActions('bills',r,allowed('bills.write'))}]} rows={filterRows(bills).sort((a,b)=>String(b.billNo??'').localeCompare(String(a.billNo??''),undefined,{numeric:true}))}/></div>}
+ {screen==='Layout Editor'&&allowed('settings.manage')&&(layoutData?<LayoutEditor layouts={{bill:layoutData.bill,challan:layoutData.challan}} fonts={layoutData.fonts||[]} {...layoutActions}/>:<div className="empty-state">Loading layouts…</div>)}
+ {screen==='Challans'&&<div className="data-card"><div className="toolbar"><input placeholder="Search challans" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'CHALLAN',render:r=>'#'+r.challanNo},{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'PO',key:'poNo'},{name:'ITEMS',render:r=>r.items?.length||0},{name:'STATUS',render:r=><Pill value={r.status}/>},{name:'ACTIONS',render:r=>documentActions('challans',r,allowed('challans.write'))}]} rows={filterRows(challans).sort((a,b)=>String(b.challanNo??'').localeCompare(String(a.challanNo??''),undefined,{numeric:true}))}/></div>}
  {screen==='Companies'&&<div className="data-card"><div className="toolbar"><input placeholder="Search company" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'COMPANY',key:'name'},{name:'SHORT NAME',key:'shortName'},{name:'PHONE',key:'phone'},{name:'OPENING BALANCE',render:r=>fmt(r.openingPaisa),num:true},{name:'SINCE',key:'openingDate'},{name:'',render:r=>allowed('companies.write')?<Action onClick={()=>act('companies',r)}>Edit</Action>:null}]} rows={filterRows(companies)}/></div>}
  {screen==='Products'&&<div className="data-card"><div className="toolbar"><input placeholder="Search products" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'PRODUCT',key:'name'},{name:'SPECIFICATION',key:'specification'},{name:'UNIT',key:'unit'},{name:'',render:r=>allowed('products.write')?<Action onClick={()=>act('products',r)}>Edit</Action>:null}]} rows={filterRows(products)}/></div>}
  {screen==='Payments & AIT'&&<div className="data-card"><div className="toolbar"><input placeholder="Search payment" value={query} onChange={e=>setQuery(e.target.value)}/></div><Table columns={[{name:'DATE',key:'date'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'REFERENCE',key:'reference'},{name:'CHEQUE',render:r=>fmt(r.chequePaisa),num:true},{name:'AIT',render:r=>fmt(r.aitPaisa),num:true},{name:'REJECT',render:r=>fmt(r.rejectPaisa),num:true},{name:'CYLINDER',render:r=>fmt(r.cylinderPaisa),num:true}]} rows={filterRows(payments)}/></div>}
@@ -638,12 +654,12 @@ export default function Portal(){
  <input ref={signedInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden onChange={uploadSignedCopy} aria-label="Signed copy file"/>
  {previewModel&&<div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPreviewModel(null)}}><div className="dialog document-preview-dialog" role="dialog" aria-modal="true" aria-label="Document preview">
   <div className="dialog-header"><h2>{previewModel.type==='challans'?'Challan':'Bill'} #{previewModel.type==='challans'?previewModel.record.challanNo:previewModel.record.billNo} preview</h2><button onClick={()=>setPreviewModel(null)} aria-label="Close"><Icon name="close"/></button></div>
-  <div className="document-preview-body"><PageFrame model={previewModel} font={docFont.font} fontSize={docFont.fontSize} fontCss={docFont.fontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
+  <div className="document-preview-body"><PageFrame model={previewModel} layout={layoutFor(previewModel.type)} fontCss={layoutFontCss} onReady={frame=>{previewFrameRef.current=frame}}/></div>
   <div className="dialog-footer"><Action disabled={printing} onClick={()=>{const model=previewModel;setPreviewModel(null);setPrinting(true);setPrintModel(model)}}>Print</Action><Action primary disabled={pdfBusy} onClick={downloadPreviewPdf}>{pdfBusy?'Preparing PDF…':'Download PDF'}</Action></div>
  </div></div>}
- {pdfModel&&<PageFrame hidden model={pdfModel} font={docFont.font} fontSize={docFont.fontSize} fontCss={docFont.fontCss} onReady={finishPdf}/>}
+ {pdfModel&&<PageFrame hidden model={pdfModel} layout={layoutFor(pdfModel.type)} fontCss={layoutFontCss} onReady={finishPdf}/>}
  {printModel&&<div className="portal-direct-print" ref={printRef} aria-hidden="true">
-  {printModel.type==='challans'?<ChallanDocument {...printModel} font={docFont.font} fontSize={docFont.fontSize}/>:<BillPrint {...printModel} font={docFont.font} fontSize={docFont.fontSize}/>}
+  {printModel.type==='challans'?<ChallanDocument {...printModel} layout={layoutFor('challans')}/>:<BillPrint {...printModel} layout={layoutFor('bills')}/>}
  </div>}
  </>
 }
