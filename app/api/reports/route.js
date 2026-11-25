@@ -58,7 +58,9 @@ export async function GET(req){
   }
   if(type==='outstanding'){
    const end=`${prefix}-31`,prev=`${prefix}-01`;
-   const items=[...companies].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(c=>{
+   const shown=c=>String(c.shortName||'').trim()||String(c.name||'');
+   // A to Z by the name shown (the nickname), ignoring capital letters.
+   const items=[...companies].sort((a,b)=>shown(a).localeCompare(shown(b),'en',{sensitivity:'base',numeric:true})).map(c=>{
     const old=ledgerForCompany(c,bills,payments,'9999-12-31',cylinders);
     const pre=ledgerForCompany(c,bills,payments,prev,cylinders).lines.filter(x=>x.date<prev);
     const opening=pre.length?pre.at(-1).balancePaisa:old.openingPaisa;
