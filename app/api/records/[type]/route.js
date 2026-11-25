@@ -293,7 +293,7 @@ async function setBillPaid(user,input){
 async function setSheetColumns(user,input){
  must(input.id,'Record ID required');
  const c=input.sheetColumns||{};
- const sheetColumns={challanDate:!!c.challanDate,poNo:!!c.poNo,netVat:!!c.netVat};
+ const sheetColumns={challanDate:!!c.challanDate,poNo:!!c.poNo,netVat:!!c.netVat,paid:!!c.paid,cylinderPayment:!!c.cylinderPayment,reject:!!c.reject};
  const ref=db().collection('companies').doc(String(input.id));
  const snap=await ref.get();if(!snap.exists)throw new HttpError(404,'Company not found');
  await ref.update({sheetColumns,updatedAt:now(),updatedBy:user.uid});

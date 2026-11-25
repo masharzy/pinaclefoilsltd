@@ -133,3 +133,5 @@
 .portal-shell .os-cyl-form label{display:grid;gap:3px;font-size:10.5px;color:#5d6e62;font-weight:700}
 .portal-shell .os-cyl-form input{border:1px solid #d3ddd4;padding:7px 8px;font-size:12px;min-width:120px;background:#fff}
 .portal-shell .os-cyl-actions{display:flex;gap:8px}
+.portal-shell .os-center{text-align:center}
+.portal-shell .outstanding-detail{margin-bottom:26px}
