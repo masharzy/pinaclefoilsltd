@@ -11,7 +11,7 @@ import {txt,safeDate,now} from '@/lib/helpers';
 import {COMPANY} from '@/lib/company';
 import {can,canDeleteBills} from '@/lib/permissions';
 export const runtime='nodejs';
-const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
+const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],cylinders:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
 const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
 // Factory accounts hold only `<type>.create`; every edit, status change and duplicate still needs `<type>.write`.
 const createAccess=type=>['bills','challans'].includes(type)?[type+'.create',spec[type][1]]:[spec[type][1]];
@@ -52,6 +52,15 @@ const sanitize=(type,x)=>{
   for(const f of fields)values[f+'Paisa']=parseTaka(x[f]||0);
   must(Object.values(values).some(n=>n>0),'At least one amount required');
   return {...values,companyId:txt(x.companyId,128),date:x.date,reference:txt(x.reference,120),note:txt(x.note,500)};
+ }
+ if(type==='cylinders'){
+  must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Cylinder bill date required');
+  const amountPaisa=parseTaka(x.amount||0),paymentPaisa=parseTaka(x.payment||0);
+  must(amountPaisa>0,'Cylinder amount required');
+  must(paymentPaisa<=amountPaisa,'Payment cannot be more than the cylinder amount');
+  const nos=x.nos===''||x.nos==null?'':Number(x.nos);
+  must(nos===''||(Number.isFinite(nos)&&nos>=0&&nos<100000),'Cylinder nos must be a number');
+  return {companyId:txt(x.companyId,128),billNo:txt(x.billNo,40),date:x.date,product:txt(x.product,200),nos,amountPaisa,paymentDate:safeDate(x.paymentDate)?x.paymentDate:'',paymentPaisa,remarks:txt(x.remarks,300)};
  }
  if(type==='settings')return {companyName:txt(x.companyName,120),companyNameBn:txt(x.companyNameBn,120),tagline:txt(x.tagline,120),industry:txt(x.industry,120),officeAddress:txt(x.officeAddress,500),phone:txt(x.phone,100),email:txt(x.email,120),registrationNo:txt(x.registrationNo,80),licenseNo:txt(x.licenseNo,80),factoryClass:txt(x.factoryClass,80),vatPercent:Number(x.vatPercent??15)};
  throw new HttpError(404,'Unsupported record type');
@@ -147,7 +156,7 @@ export async function POST(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function PATCH(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-update-'+type);const input=await body(req);if(type==='bills'&&input.action==='wastage')return json(await postWastage(user,input));must(input.id,'Record ID required');
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const input=await body(req);const user=await authorize(req,type==='bills'&&input?.action==='paid'?'payments.write':spec[type][1]);await limitMutation(user,'records-update-'+type);if(type==='bills'&&input.action==='paid')return json(await setBillPaid(user,input));if(type==='companies'&&input.action==='sheetColumns')return json(await setSheetColumns(user,input));if(type==='bills'&&input.action==='wastage')return json(await postWastage(user,input));must(input.id,'Record ID required');
   if(type==='payments')throw new HttpError(403,'Payments are append-only; use an adjustment entry');
   if(type==='bills'&&input.action==='billDate')return json(await setBillDate(user,input));
   const action=type==='bills'&&['post','cancel','status'].includes(input.action)?input.action:'update';
@@ -191,6 +200,7 @@ export async function PATCH(req,{params}){
 export async function DELETE(req,{params}){
  try{
   if((await params).type==='bills')return await deleteBill(req);
+  if((await params).type==='cylinders')return await deleteCylinder(req);
   sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   // Soft deactivation: financial history remains intact.
   await db().collection(type).doc(id).update({active:false,updatedAt:now()});
@@ -260,4 +270,43 @@ async function postWastage(user,input){
   });
  }
  return {ok:true,count:clean.length};
+}
+
+// Outstanding sheet: the amount and date a bill was paid (the Paid Amount / Date columns of the workbook).
+async function setBillPaid(user,input){
+ must(input.id,'Record ID required');
+ const clear=input.paid===''||input.paid==null;
+ const paidPaisa=clear?null:parseTaka(input.paid);
+ must(clear||safeDate(input.paidDate)||input.paidDate==='','Choose a valid paid date');
+ const firestore=db();const ref=firestore.collection('bills').doc(String(input.id));
+ await firestore.runTransaction(async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists)throw new HttpError(404,'Bill not found');
+  const bill=snap.data();
+  must(clear||paidPaisa<=Number(bill.totalPaisa||0),'Paid amount cannot be more than the bill amount');
+  const at=now();
+  tx.update(ref,{paidPaisa,paidDate:clear?'':(input.paidDate||''),updatedAt:at,updatedBy:user.uid});
+  tx.create(firestore.collection('audit').doc(),{action:'bill-paid',type:'bills',recordId:String(input.id),paidPaisa,paidDate:input.paidDate||'',at,by:user.uid});
+ });
+ return {ok:true};
+}
+// Outstanding sheet: which extra columns a company's sheet shows (some workbook tabs have them).
+async function setSheetColumns(user,input){
+ must(input.id,'Record ID required');
+ const c=input.sheetColumns||{};
+ const sheetColumns={challanDate:!!c.challanDate,poNo:!!c.poNo,netVat:!!c.netVat};
+ const ref=db().collection('companies').doc(String(input.id));
+ const snap=await ref.get();if(!snap.exists)throw new HttpError(404,'Company not found');
+ await ref.update({sheetColumns,updatedAt:now(),updatedBy:user.uid});
+ return {ok:true,sheetColumns};
+}
+async function deleteCylinder(req){
+ sameOrigin(req);
+ const user=await authorize(req,'payments.write');
+ await limitMutation(user,'records-delete-cylinders');
+ const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+ const firestore=db();const ref=firestore.collection('cylinders').doc(String(id));
+ const snap=await ref.get();if(!snap.exists)throw new HttpError(404,'Cylinder bill not found');
+ await ref.delete();
+ await firestore.collection('audit').add({action:'delete',type:'cylinders',recordId:id,at:now(),by:user.uid,snapshot:JSON.stringify(snap.data())});
+ return json({ok:true});
 }

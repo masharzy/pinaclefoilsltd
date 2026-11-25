@@ -47,3 +47,13 @@ test('challan item row: Box and Gross Wt halves, empty parts dropped, old layout
  assert.ok(!html.includes('Batch No.'));
  assert.ok(html.includes('grid-template-columns:1fr 1fr'));
 });
+import {ledgerForCompany,closingBalance} from '../lib/accounting.mjs';
+test('outstanding: cylinder bills add their unpaid part, matching the workbook formula',()=>{
+ const co={id:'c',openingPaisa:38597944,openingDate:'2026-01-01'};
+ const bills=[{companyId:'c',status:'handed',postingDate:'2026-09-15',totalPaisa:2880060,billNo:'22429'}];
+ const pays=[{companyId:'c',date:'2026-09-16',chequePaisa:13388960,aitPaisa:358632}];
+ const cyl=[{companyId:'c',date:'2026-09-20',amountPaisa:6000000,paymentPaisa:1200000}];
+ const l=ledgerForCompany(co,bills,pays,'2026-09-30',cyl);
+ assert.equal(l.closingPaisa,closingBalance(38597944,2880060,13388960,358632,0,4800000));
+ assert.equal(l.closingPaisa,27730412+4800000);
+});
