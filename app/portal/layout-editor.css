@@ -154,3 +154,7 @@
 .le .page{font-family:Arial,Helvetica,sans-serif}
 @media (max-width:760px){.le{height:auto}.le .main{grid-template-columns:56px minmax(0,1fr)}.le .side{display:none}}
 .le.previewing .el{cursor:default}.le.previewing .el:hover{outline:0}
+
+.le .page{overflow:visible}
+.le.previewing .page{overflow:hidden}
+.le .tok{cursor:default}

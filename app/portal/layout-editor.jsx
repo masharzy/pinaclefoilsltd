@@ -30,7 +30,7 @@ const MARKUP=`
    <button class="tool" data-add="line" title="Add line"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Line</button>
    <button class="tool" data-add="rect" title="Add box"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Box</button>
    <button class="tool" data-add="image" title="Add image or logo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>Image</button>
-   <input type="file" id="imgFile" accept="image/*" hidden>
+   <input type="file" id="imgFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
   </nav>
   <section class="stage" id="stage" aria-label="Page"><div class="sheet" id="sheet"><div class="page" id="page"></div></div></section>
   <aside class="side">
