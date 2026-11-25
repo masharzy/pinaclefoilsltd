@@ -204,6 +204,7 @@ export async function PATCH(req,{params}){
 export async function DELETE(req,{params}){
  try{
   if((await params).type==='bills')return await deleteBill(req);
+  if((await params).type==='challans')return await deleteChallan(req);
   if((await params).type==='cylinders')return await deleteCylinder(req);
   sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   // Soft deactivation: financial history remains intact.
@@ -231,6 +232,28 @@ async function deleteBill(req){
   if(String(bill.billNo??'')!==confirmNo)throw new HttpError(400,'Bill number does not match. Nothing was deleted.');
   tx.delete(ref);
   tx.create(audit,{action:'delete',type:'bills',recordId:id,billNo:bill.billNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(bill)});
+ });
+ return json({ok:true});
+}
+
+// Permanently removes a challan. Bills made from it keep their own copy of the challan number and date.
+// A copy is kept only in the audit log, which the app never shows.
+async function deleteChallan(req){
+ sameOrigin(req);
+ const user=await authorize(req);
+ if(!canDeleteBills(user))throw new HttpError(403,'Only the Owner or an Administrator can delete challans.');
+ await limitMutation(user,'records-delete-challans');
+ const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+ const confirmNo=String(new URL(req.url).searchParams.get('confirm')||'');
+ const firestore=db();
+ const ref=firestore.collection('challans').doc(String(id));
+ await firestore.runTransaction(async tx=>{
+  const snapshot=await tx.get(ref);
+  if(!snapshot.exists)throw new HttpError(404,'Challan not found');
+  const challan=snapshot.data();
+  if(String(challan.challanNo??'')!==confirmNo)throw new HttpError(400,'Challan number does not match. Nothing was deleted.');
+  tx.delete(ref);
+  tx.create(firestore.collection('audit').doc(),{action:'delete',type:'challans',recordId:id,challanNo:challan.challanNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(challan)});
  });
  return json({ok:true});
 }

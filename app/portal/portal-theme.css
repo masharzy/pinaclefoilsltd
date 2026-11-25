@@ -241,3 +241,11 @@
 .dialog.doc-view{width:min(1000px,94vw);max-width:none}
 .dialog.signed-list{max-width:760px}
 .dialog.signed-list .data-table{width:100%}
+/* Company Ledger: yearly sheet, month by month */
+.portal-shell .ly-sheet{margin-top:14px}
+.portal-shell .ly-table{width:auto}
+.portal-shell .ly-table th,.portal-shell .ly-table td{padding:7px 9px;font-size:11.5px;white-space:nowrap}
+.portal-shell .ly-month td{background:#164a4c;color:#fff;font-size:12px;letter-spacing:.04em;padding:8px 12px}
+.portal-shell .ly-month strong{font-weight:800}
+.portal-shell .ly-empty td{color:#555;font-style:italic;background:#fafcfc}
+.portal-shell .ly-table .os-product{white-space:normal;min-width:170px;max-width:240px}

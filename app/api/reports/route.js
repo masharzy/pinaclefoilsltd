@@ -28,18 +28,18 @@ export async function GET(req){
    }));
    return json({type,year,month,items});
   }
-  if(type==='outstanding-detail'){
-   // One company's monthly sheet, laid out like the company tabs of the Outstanding workbook.
-   const companyId=params.get('companyId');if(!companyId)throw new HttpError(400,'Select a company');
-   const company=companies.find(c=>c.id===companyId);if(!company)throw new HttpError(404,'Company not found');
-   const first=`${prefix}-01`,last=`${prefix}-31`;
-   const ledger=ledgerForCompany(company,bills,payments,last,cylinders);
+  // One company's sheet for one month, laid out like the company tabs of the Outstanding workbook.
+  const monthSheet=(company,prefix,ledger)=>{
+   const companyId=company.id;
+   const first=`${prefix}-01`;
    const before=ledger.lines.filter(l=>l.date<first);
    const openingPaisa=before.length?before.at(-1).balancePaisa:ledger.openingPaisa;
    const inMonth=d=>String(d||'').startsWith(prefix);
+   const rateOf=b=>{const r=[...new Set((b.items||[]).map(i=>Number(i.rateTkPerKg||0)))];return r.length===1?r[0]:r.length?'Mixed':''};
    const billRows=bills.filter(b=>b.companyId===companyId&&isAccountedBill(b)&&inMonth(b.postingDate))
     .sort((a,b)=>String(a.postingDate).localeCompare(String(b.postingDate))||String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true}))
     .map(b=>({id:b.id,billNo:b.billNo,billDate:b.billDate||b.postingDate,challanDate:b.challanDate||'',poNo:b.poNo||b.orderNo||'',product:productNames(b),
+     quantityKg:Number(b.netQuantityKg||0),rate:rateOf(b),wastageKg:Number(b.wastageKg||0),grandQuantityKg:Number(b.grandQuantityKg||0),
      netPaisa:Number(b.subtotalPaisa||0),vatPaisa:Number(b.vatPaisa||0),totalPaisa:Number(b.totalPaisa||0),paidPaisa:b.paidPaisa??null,paidDate:b.paidDate||''}));
    const monthPayments=payments.filter(p=>p.companyId===companyId&&inMonth(p.date)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
    const cheques=monthPayments.filter(p=>Number(p.chequePaisa||0)||Number(p.aitPaisa||0)).map(p=>({id:p.id,date:p.date,chequePaisa:Number(p.chequePaisa||0),aitPaisa:Number(p.aitPaisa||0),reference:p.reference||''}));
@@ -51,10 +51,17 @@ export async function GET(req){
    ].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
    const total=(rows,k)=>rows.reduce((t,r)=>t+Number(r[k]||0),0);
    const totals={totalPaisa:total(billRows,'totalPaisa'),netPaisa:total(billRows,'netPaisa'),vatPaisa:total(billRows,'vatPaisa'),paidPaisa:total(billRows,'paidPaisa'),
+    quantityKg:total(billRows,'quantityKg'),wastageKg:total(billRows,'wastageKg'),grandQuantityKg:total(billRows,'grandQuantityKg'),
     duePaisa:billRows.reduce((t,r)=>t+r.totalPaisa-Number(r.paidPaisa||0),0),chequePaisa:total(cheques,'chequePaisa'),aitPaisa:total(cheques,'aitPaisa'),
     cylinderAmountPaisa:total(cylinderRows,'amountPaisa'),cylinderPaymentPaisa:total(cylinderRows,'paymentPaisa'),cylinderDuePaisa:total(cylinderRows,'duePaisa'),rejectPaisa:total(rejects,'rejectPaisa')};
    const closingPaisa=totals.totalPaisa-totals.chequePaisa-totals.aitPaisa+openingPaisa+totals.cylinderDuePaisa-totals.rejectPaisa;
-   return json({type,year,month,companyId,company:company.name,shortName:company.shortName||'',sheetColumns:company.sheetColumns||{},openingPaisa,closingPaisa,bills:billRows,cheques,cylinders:cylinderRows,rejects,totals,items:ledger.lines.filter(l=>inMonth(l.date))});
+   return {openingPaisa,closingPaisa,bills:billRows,cheques,cylinders:cylinderRows,rejects,totals,items:ledger.lines.filter(l=>inMonth(l.date))};
+  };
+  if(type==='outstanding-detail'){
+   const companyId=params.get('companyId');if(!companyId)throw new HttpError(400,'Select a company');
+   const company=companies.find(c=>c.id===companyId);if(!company)throw new HttpError(404,'Company not found');
+   const ledger=ledgerForCompany(company,bills,payments,`${prefix}-31`,cylinders);
+   return json({type,year,month,companyId,company:company.name,shortName:company.shortName||'',sheetColumns:company.sheetColumns||{},...monthSheet(company,prefix,ledger)});
   }
   if(type==='outstanding'){
    const end=`${prefix}-31`,prev=`${prefix}-01`;
@@ -74,15 +81,14 @@ export async function GET(req){
    return json({type,year,month,items});
   }
   if(type==='companywise'){
+   // The whole year for one company, month by month, like the yearly tabs of the company workbook.
    const companyId=params.get('companyId');if(!companyId)throw new HttpError(400,'Select company');
    const company=companies.find(c=>c.id===companyId);if(!company)throw new HttpError(404,'Company not found');
-   const through=`${year}-12-31`;
-   const ledger=ledgerForCompany(company,bills,payments,through,cylinders);
-   const yearly=ledger.lines.filter(l=>l.date.startsWith(`${year}-`));
-   const pre=ledger.lines.filter(l=>l.date<`${year}-01-01`);
-   const opening=pre.length?pre.at(-1).balancePaisa:ledger.openingPaisa;
-   const billById=new Map(bills.filter(b=>b.companyId===companyId&&isAccountedBill(b)).map(b=>[String(b.billNo),b]));
-   return json({type,year,company:String(company.shortName||'').trim()||company.name,fullName:company.name,openingPaisa:opening,closingPaisa:yearly.length?yearly.at(-1).balancePaisa:opening,items:yearly.map(l=>l.type==='bill'?{...l,product:productNames(billById.get(String(l.number))||{})}:l)});
+   const ledger=ledgerForCompany(company,bills,payments,`${year}-12-31`,cylinders);
+   const months=Array.from({length:12},(_,i)=>({month:i+1,...monthSheet(company,`${year}-${String(i+1).padStart(2,'0')}`,ledger)}));
+   const sum=k=>months.reduce((t,m)=>t+Number(m.totals[k]||0),0);
+   const totals=Object.fromEntries(Object.keys(months[0].totals).map(k=>[k,sum(k)]));
+   return json({type,year,company:String(company.shortName||'').trim()||company.name,fullName:company.name,openingPaisa:months[0].openingPaisa,closingPaisa:months[11].closingPaisa,months,totals});
   }
   throw new HttpError(404,'Unknown report');
  }catch(e){return handle(e)}

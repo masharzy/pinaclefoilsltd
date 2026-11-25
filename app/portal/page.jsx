@@ -15,6 +15,7 @@ import PageFrame from './page-frame';
 import LayoutEditor from './layout-editor';
 import BillEntry from './bill-entry';
 import {OutstandingSummary,CompanySheet} from './outstanding';
+import LedgerYear from './ledger-year';
 import {printLayout,layoutPdf,layoutDocumentHtml} from '@/lib/layout-print.js';
 import {layoutValues,layoutRows} from '@/lib/layout-data.mjs';
 import StaffManagement from './staff-management';
@@ -564,6 +565,7 @@ export default function Portal(){
    {canEdit&&allowed('documents.write')&&<IconAction kind="upload" label="Upload signed copy" disabled={uploading} onClick={()=>chooseSignedCopy(type,r)}/>}
    {signed.length>0&&<IconAction kind="signed" label={'Signed copy ('+signed.length+')'} count={signed.length} onClick={()=>setSignedList({type,record:r})}/>}
    {type==='bills'&&canDelete&&<IconAction kind="trash" label={'Delete bill '+r.billNo} onClick={()=>deleteBill(r)}/>}
+   {type==='challans'&&canDelete&&<IconAction kind="trash" label={'Delete challan '+r.challanNo} onClick={()=>deleteChallan(r)}/>}
   </div>;
  }
  useEffect(()=>{
@@ -603,6 +605,17 @@ export default function Portal(){
    await api('/records/bills?id='+encodeURIComponent(bill.id)+'&confirm='+encodeURIComponent(no),{method:'DELETE'});
    await fetchSet('bills');success('Bill #'+no+' deleted.');
   }catch(error){safe(error.message||'Could not delete the bill.')}
+ }
+ async function deleteChallan(challan){
+  const no=String(challan.challanNo??'');
+  if(!confirm('Delete challan #'+no+' permanently?\n\nBills already made from it keep their own copy of the challan number and date. This cannot be undone.'))return;
+  const typed=prompt('To confirm, type the challan number: '+no);
+  if(typed===null)return;
+  if(typed.trim()!==no){safe('Challan number did not match. Nothing was deleted.');return}
+  try{
+   await api('/records/challans?id='+encodeURIComponent(challan.id)+'&confirm='+encodeURIComponent(no),{method:'DELETE'});
+   await fetchSet('challans');success('Challan #'+no+' deleted.');
+  }catch(error){safe(error.message||'Could not delete the challan.')}
  }
  async function saveBillEntryDate(row,billDate){
   try{
@@ -699,7 +712,7 @@ export default function Portal(){
   </div>
   <OutstandingSummary items={report?.type==='outstanding'?report.items:[]} year={year} month={month} selected={selectedOutstanding} onSelect={id=>{setSelectedOutstanding(id);setTimeout(()=>document.querySelector('.outstanding-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),60)}}/>
   </div>}
- {screen==='Company Ledger'&&<div className="data-card"><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}</select></div>{report?.type==='companywise'&&<><div className="report-summary"><div><small>PREVIOUS / OPENING</small><strong>{fmt(report.openingPaisa)}</strong></div><div><small>YEAR</small><strong>{year}</strong></div><div><small>CLOSING</small><strong>{fmt(report.closingPaisa)}</strong></div></div><Table columns={[{name:'DATE',key:'date'},{name:'MONTH',render:r=>new Date(r.date+'T00:00:00Z').toLocaleString('en-US',{month:'long',timeZone:'UTC'})},{name:'TYPE',key:'type'},{name:'REFERENCE',key:'number'},{name:'PRODUCT',render:r=>r.product||'—'},{name:'CHANGE',render:r=>fmt(r.deltaPaisa),num:true},{name:'RUNNING BALANCE',render:r=><strong>{fmt(r.balancePaisa)}</strong>,num:true}]} rows={report.items}/><div style={{marginTop:20}}><Action onClick={()=>csvDownload(report.items,[{name:'Date',key:'date'},{name:'Type',key:'type'},{name:'Reference',key:'number'},{name:'Product',key:'product'},{name:'Delta (paisa)',key:'deltaPaisa'},{name:'Balance (paisa)',key:'balancePaisa'}],`company-${companyId}-${year}`)}>Export CSV</Action></div></>}</div>}
+ {screen==='Company Ledger'&&<div className="data-card"><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}</select></div>{report?.type==='companywise'&&<LedgerYear report={report}/>}</div>}
  {screen==='Documents'&&<div className="data-card"><Table columns={[{name:'NAME',key:'name'},{name:'TYPE',key:'category'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'SIZE',render:r=>(r.size/1024).toFixed(0)+' KB'},{name:'UPLOADED',render:r=>String(r.createdAt||'').slice(0,10)},{name:'ACTIONS',render:r=><div className="icon-actions"><IconAction kind="eye" label={'Preview '+r.name} onClick={()=>viewDocument(r)}/><IconAction kind="down" label={'Download '+r.name} onClick={()=>getDocument(r)}/>{allowed('documents.write')&&<IconAction kind="trash" label={'Delete '+r.name} onClick={()=>deleteDocument(r)}/>}</div>}]} rows={docs}/></div>}
  {screen==='Staff & Access'&&<StaffManagement staff={staff} currentUser={user} onRefresh={()=>fetchSet('staff')}/>}
   {screen==='Backups'&&<div className="data-card"><p className="small-note">Scheduled daily at 01:00 Asia/Dhaka (19:00 UTC). Each archive is AES-256-GCM encrypted before upload. Drive integration requires private OAuth or Shared Drive credentials.</p><Table columns={[{name:'BACKUP',key:'name'},{name:'CREATED',key:'createdAt'},{name:'SOURCE',key:'source'},{name:'SIZE',render:r=>((r.bytes||0)/1024).toFixed(0)+' KB'},{name:'',render:r=><div className="action-pair"><Action onClick={()=>previewBackup(r)}>Preview</Action>{user.role==='owner'&&<button className="danger-action" onClick={()=>restoreBackup(r)}>Restore</button>}</div>}]} rows={items('backups')}/><p className="dashboard-footnote">Restore is owner-only and merges archived records; review current entries before restoring. Keep encryption key separately backed up.</p></div>}
