@@ -24,7 +24,11 @@ const todayInDhaka=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Dhaka',ye
 const sanitize=(type,x)=>{
  if(type==='companies'){
   must(txt(x.name,120),'Company name required');
-  return {name:txt(x.name,120),shortName:txt(x.shortName,30),openingPaisa:parseTaka(x.openingTaka||0),openingDate:safeDate(x.openingDate)?x.openingDate:'2026-01-01',addressEncrypted:encryptField(x.address||''),phoneEncrypted:encryptField(x.phone||'')};
+   // Phone and balance start date are no longer on the form: keep what is stored unless a value is sent.
+  const out={name:txt(x.name,120),shortName:txt(x.shortName,60),openingPaisa:parseTaka(x.openingTaka||0),addressEncrypted:encryptField(x.address||'')};
+  if(safeDate(x.openingDate))out.openingDate=x.openingDate;
+  if(x.phone!==undefined)out.phoneEncrypted=encryptField(x.phone||'');
+  return out;
  }
  if(type==='products'){must(txt(x.name,200),'Product name required');return {name:txt(x.name,200),nickname:txt(x.nickname,80),active:x.active!==false}}
  if(type==='challans'){
@@ -150,7 +154,7 @@ export async function POST(req,{params}){
       throw e;
     }
     output={id};
-  }else{const r=await col.add({...data,createdAt:now(),createdBy:user.uid});output={id:r.id}}
+  }else{const r=await col.add({...(type==='companies'&&!data.openingDate?{openingDate:'2026-01-01'}:{}),...data,createdAt:now(),createdBy:user.uid});output={id:r.id}}
   await audit.add({action:'create',type,recordId:output.id,at:now(),by:user.uid});
   return json(output,201);
  }catch(e){return handle(e)}

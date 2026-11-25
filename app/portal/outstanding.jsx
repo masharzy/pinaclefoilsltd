@@ -99,7 +99,7 @@ export function CompanySheet({sheet,year,month,canPay,canEditCompany,onSavePaid,
  const paidStart=columns.findIndex(c=>c.paid);
 
  function exportCsv(){
-  const out=[[sheet.company],[reportDate],columns.map(c=>c.head),columns.map((c,j)=>j===bfIndex?amount(sheet.openingPaisa):'')];
+  const out=[[sheet.shortName||sheet.company],[reportDate],columns.map(c=>c.head),columns.map((c,j)=>j===bfIndex?amount(sheet.openingPaisa):'')];
   for(let i=0;i<rows;i++)out.push(columns.map(c=>c.text(i)));
   out.push(columns.map((c,j)=>{if(j===0)return 'Total';if(c.bf)return amount(sheet.closingPaisa);const v=c.total?c.total():'';return typeof v==='string'?v:''}));
   csv(out,(sheet.shortName||sheet.company)+'-'+SHORT[month-1]+'-'+year);
@@ -107,7 +107,7 @@ export function CompanySheet({sheet,year,month,canPay,canEditCompany,onSavePaid,
 
  return <section className="os-sheet">
   <header className="os-sheet-head">
-   <div><h3>{sheet.company}</h3><span>{MONTHS[month-1]} {year} · {reportDate}</span></div>
+   <div><h3>{sheet.shortName||sheet.company}</h3><span>{sheet.shortName?sheet.company+' · ':''}{MONTHS[month-1]} {year} · {reportDate}</span></div>
    <div className="os-sheet-tools">
     {canEditCompany&&<span className="os-cols">Extra columns:
      {EXTRA.map(([k,l])=><label key={k}><input type="checkbox" checked={!!cols[k]} disabled={busy} onChange={e=>run(()=>onSaveColumns({...cols,[k]:e.target.checked}))}/>{l}</label>)}

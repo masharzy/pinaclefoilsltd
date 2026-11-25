@@ -19,7 +19,8 @@ export async function GET(req){
   const nick=new Map(products.filter(p=>String(p.nickname||'').trim()).map(p=>[String(p.name||'').trim().toLowerCase(),String(p.nickname).trim()]));
   const shortName=name=>nick.get(String(name||'').trim().toLowerCase())||name;
   const productNames=b=>(b.items||[]).map(i=>shortName(i.product)).join(', ');
-  const companyName=id=>companies.find(x=>x.id===id)?.name||'Unknown company';
+  // Reports show the company's nickname; bills keep the full name.
+  const companyName=id=>{const c=companies.find(x=>x.id===id);return c?(String(c.shortName||'').trim()||c.name):'Unknown company'};
   if(type==='bill-entry'){
    const items=bills.filter(b=>isAccountedBill(b)&&b.postingDate?.startsWith(prefix)).sort((a,b)=>String(a.billNo).localeCompare(String(b.billNo),undefined,{numeric:true})).map(b=>({
     id:b.id,billNo:b.billNo,billDate:b.billDate,challanDate:b.challanDate,challanNo:b.challanNo,poNo:b.poNo||b.orderNo||'',itemCount:(b.items||[]).length,
@@ -66,7 +67,7 @@ export async function GET(req){
     const sum=k=>ps.reduce((s,p)=>s+Number(p[k]||0),0);
     const cyl=cylinders.filter(x=>x.companyId===c.id&&x.date?.startsWith(prefix)).reduce((t,x)=>t+cylinderDue(x),0);
     const cheque=sum('chequePaisa'),ait=sum('aitPaisa'),reject=sum('rejectPaisa'),cylinder=sum('cylinderPaisa')+cyl;
-    return {companyId:c.id,company:c.name,shortName:c.shortName||'',previousPaisa:opening,billsPaisa:bs,chequePaisa:cheque,aitPaisa:ait,rejectPaisa:reject,cylinderPaisa:cylinder,closingPaisa:closingBalance(opening,bs,cheque,ait,reject,cylinder)};
+    return {companyId:c.id,company:String(c.shortName||'').trim()||c.name,fullName:c.name,shortName:c.shortName||'',previousPaisa:opening,billsPaisa:bs,chequePaisa:cheque,aitPaisa:ait,rejectPaisa:reject,cylinderPaisa:cylinder,closingPaisa:closingBalance(opening,bs,cheque,ait,reject,cylinder)};
    });
    return json({type,year,month,items});
   }
@@ -79,7 +80,7 @@ export async function GET(req){
    const pre=ledger.lines.filter(l=>l.date<`${year}-01-01`);
    const opening=pre.length?pre.at(-1).balancePaisa:ledger.openingPaisa;
    const billById=new Map(bills.filter(b=>b.companyId===companyId&&isAccountedBill(b)).map(b=>[String(b.billNo),b]));
-   return json({type,year,company:company.name,openingPaisa:opening,closingPaisa:yearly.length?yearly.at(-1).balancePaisa:opening,items:yearly.map(l=>l.type==='bill'?{...l,product:productNames(billById.get(String(l.number))||{})}:l)});
+   return json({type,year,company:String(company.shortName||'').trim()||company.name,fullName:company.name,openingPaisa:opening,closingPaisa:yearly.length?yearly.at(-1).balancePaisa:opening,items:yearly.map(l=>l.type==='bill'?{...l,product:productNames(billById.get(String(l.number))||{})}:l)});
   }
   throw new HttpError(404,'Unknown report');
  }catch(e){return handle(e)}
