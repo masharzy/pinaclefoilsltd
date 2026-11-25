@@ -187,9 +187,33 @@ export async function PATCH(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function DELETE(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+ try{
+  if((await params).type==='bills')return await deleteBill(req);
+  sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   // Soft deactivation: financial history remains intact.
   await db().collection(type).doc(id).update({active:false,updatedAt:now()});
   await db().collection('audit').add({action:'deactivate',type,id,by:user.uid,at:now()});return json({ok:true});
  }catch(e){return handle(e)}
+}
+
+// Permanently removes a bill from the app (Bills, Bill Entry, Outstanding and Company Ledger).
+// A copy is kept only in the audit log, which the app never shows, so a mistake can still be traced.
+async function deleteBill(req){
+ sameOrigin(req);
+ const user=await authorize(req,'bills.delete');
+ await limitMutation(user,'records-delete-bills');
+ const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+ const confirmNo=String(new URL(req.url).searchParams.get('confirm')||'');
+ const firestore=db();
+ const ref=firestore.collection('bills').doc(String(id));
+ const audit=firestore.collection('audit').doc();
+ await firestore.runTransaction(async tx=>{
+  const snapshot=await tx.get(ref);
+  if(!snapshot.exists)throw new HttpError(404,'Bill not found');
+  const bill=snapshot.data();
+  if(String(bill.billNo??'')!==confirmNo)throw new HttpError(400,'Bill number does not match. Nothing was deleted.');
+  tx.delete(ref);
+  tx.create(audit,{action:'delete',type:'bills',recordId:id,billNo:bill.billNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(bill)});
+ });
+ return json({ok:true});
 }

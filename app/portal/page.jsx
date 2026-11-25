@@ -34,7 +34,7 @@ const Input=({label,type='text',value,onChange,placeholder='',required=false,wid
 const Select=({label,value,onChange,items,wide=false,blank='Select'})=><Field label={label} wide={wide}><select aria-label={label} value={value||''} onChange={e=>onChange(e.target.value)}><option value="">{blank}</option>{items.map(x=><option key={x.id||x.value} value={x.id||x.value}>{x.name||x.label}</option>)}</select></Field>;
 const Table=({columns,rows,empty='No records for this selection.'})=><div className="table-scroll"><table className="data-table"><thead><tr>{columns.map((c,i)=><th key={i} className={c.num?'num':''}>{typeof c==='string'?c:c.name}</th>)}</tr></thead><tbody>{rows?.length?rows.map((r,i)=><tr key={r.id||i}>{columns.map((c,j)=><td key={j} className={c.num?'num':''}>{typeof c==='string'?r[c]:typeof c.render==='function'?c.render(r):r[c.key]??'—'}</td>)}</tr>):<tr><td colSpan={columns.length} className="empty-state">{empty}</td></tr>}</tbody></table></div>;
 const Dialog=({title,onClose,children,onSave,busy=false,saveLabel='Save',documentForm=false,error=''})=><div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className={documentForm?"dialog document-dialog":"dialog"} role="dialog" aria-modal="true" aria-label={title||"Delivery challan"}>{title&&<div className="dialog-header"><h2>{title}</h2><button onClick={onClose} aria-label="Close"><Icon name="close"/></button></div>}<form onSubmit={onSave}><div className="dialog-body">{children}</div>{error&&<p className="error-message" role="alert" style={{margin:"0 20px 12px"}}>{error}</p>}<div className="dialog-footer"><button type="button" className="secondary-action" onClick={onClose}>Cancel</button><button type="submit" className="primary-action" disabled={busy}>{busy?'Saving…':saveLabel}</button></div></form></div></div>;
-const Action=({children,onClick,primary=false,disabled=false})=><button type="button" className={primary?'primary-action':'secondary-action'} disabled={disabled} onClick={onClick}>{children}</button>;
+const Action=({children,onClick,primary=false,danger=false,disabled=false})=><button type="button" className={(primary?'primary-action':'secondary-action')+(danger?' danger-action':'')} disabled={disabled} onClick={onClick}>{children}</button>;
 const ReportNav=({year,setYear,month,setMonth})=><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={month} onChange={e=>setMonth(Number(e.target.value))}>{['January','February','March','April','May','June','July','August','September','October','November','December'].map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select></div>;
 function csvDownload(rows,columns,name){const val=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+[columns.map(x=>val(x.name)).join(','),...rows.map(r=>columns.map(c=>val(r[c.key])).join(','))].join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download=name+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
 function SerialNumberForm({label,current,onSave}){
@@ -552,6 +552,7 @@ export default function Portal(){
    {canEdit&&<Action disabled={pdfBusy} onClick={()=>pdfDocument(type,r.id)}>PDF</Action>}
    {canEdit&&allowed('documents.write')&&<Action disabled={uploading} onClick={()=>chooseSignedCopy(type,r)}>Upload</Action>}
    {signed.length>0&&<Action onClick={()=>getDocument(signed[0])}>{'Signed ('+signed.length+')'}</Action>}
+   {type==='bills'&&allowed('bills.delete')&&<Action danger onClick={()=>deleteBill(r)}>Delete</Action>}
   </div>;
  }
  useEffect(()=>{
@@ -580,6 +581,17 @@ export default function Portal(){
   try{await api('/records/bills',{method:'PATCH',body:JSON.stringify({id:item.id,action:'status',status})});await fetchSet('bills');success('Bill status updated.')}
   catch(error){safe(error.message)}
   finally{setBusy(false)}
+ }
+ async function deleteBill(bill){
+  const no=String(bill.billNo??'');
+  if(!confirm('Delete bill #'+no+' permanently?\n\nIt will be removed from Bills, Bill Entry, Outstanding and Company Ledger. This cannot be undone.'))return;
+  const typed=prompt('To confirm, type the bill number: '+no);
+  if(typed===null)return;
+  if(typed.trim()!==no){safe('Bill number did not match. Nothing was deleted.');return}
+  try{
+   await api('/records/bills?id='+encodeURIComponent(bill.id)+'&confirm='+encodeURIComponent(no),{method:'DELETE'});
+   await fetchSet('bills');success('Bill #'+no+' deleted.');
+  }catch(error){safe(error.message||'Could not delete the bill.')}
  }
  async function toggleStaff(s){if(!confirm(`${s.active?'Disable':'Enable'} ${s.name}?`))return;try{await api('/staff/'+s.uid,{method:'PATCH',body:JSON.stringify({role:s.role,permissions:s.permissions,active:!s.active})});await fetchSet('staff');success('Staff updated')}catch(e){safe(e.message)}}
  async function createBackup(){setBusy(true);try{await api('/backup',{method:'POST',body:JSON.stringify({action:'backup'})});await fetchSet('backups');success('Encrypted backup uploaded to Google Drive.')}catch(e){safe(e.message)}finally{setBusy(false)}}
