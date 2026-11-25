@@ -28,3 +28,11 @@ test('invalid layouts are rejected',()=>{
  assert.throws(()=>sanitizeLayout({els:[{type:'image',src:'javascript:alert(1)'}]}));
  assert.throws(()=>sanitizeLayout({els:[{type:'weird'}]}));
 });
+import {highlightTokens,stripHighlight} from '../lib/layout-render.mjs';
+test('fields show their value while designing and are saved back as fields',()=>{
+ const html='<b>Name:</b> {clientName} and {grNo}';
+ const shown=highlightTokens(html,{clientName:'A & B <Co>',grNo:''});
+ assert.ok(shown.includes('A &amp; B &lt;Co&gt;')&&shown.includes('{grNo}'));
+ const edited='<span style="font-size:20px">'+shown+'</span>';
+ assert.equal(stripHighlight(edited),'<span style="font-size:20px"><b>Name:</b> {clientName} and {grNo}</span>');
+});
