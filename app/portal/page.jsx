@@ -1,5 +1,6 @@
 'use client';
 import {COMPANY} from '@/lib/company';
+import {ROLE_PRESETS} from '@/lib/permissions';
 import {useEffect,useMemo,useState,useRef} from 'react';
 import {readAccountSnapshot,writeAccountSnapshot,clearAccountSnapshot,preferredScreen,SCREEN_CACHE_KEY,SCREEN_RESOURCES,SCREEN_PERMISSIONS,ACCOUNT_REFRESH_TTL,RESOURCE_TTL,REPORT_TTL,PORTAL_REFRESH_INTERVAL} from '@/lib/portal-performance.mjs';
 import {onAuthStateChanged,signOut} from 'firebase/auth';
@@ -20,11 +21,14 @@ import {printLayout,layoutPdf,layoutDocumentHtml} from '@/lib/layout-print.js';
 import {layoutValues,layoutRows} from '@/lib/layout-data.mjs';
 import StaffManagement from './staff-management';
 import './portal-theme.css';
+// Staff & Access, Backups, Layout Editor and the Recycle Bin live inside Settings.
+const SETTINGS_TABS=[['Settings','General','settings.manage'],['Staff & Access','Staff & Access','staff.manage'],['Backups','Backups','backups.manage'],['Layout Editor','Layout Editor','settings.manage'],['Recycle Bin','Recycle Bin','settings.manage']];
+const SETTINGS_SCREENS=SETTINGS_TABS.map(t=>t[0]);
 const NAV=[
- ['Overview','dashboard.read','chart'],['Bills','bills.read','file'],['Challans','challans.read','file'],['Layout Editor','settings.manage','file'],
+ ['Overview','dashboard.read','chart'],['Bills','bills.read','file'],['Challans','challans.read','file'],
  ['Bill Entry','billentry.read','file'],['Outstanding','outstanding.read','chart'],['Company Ledger','ledger.read','chart'],
  ['Payments & AIT','payments.read','chart'],['Companies','companies.read','box'],['Products','products.read','layers'],
- ['Documents','documents.read','file'],['Staff & Access','staff.manage','user'],['Backups','backups.manage','shield'],['Settings','settings.manage','lock']
+ ['Documents','documents.read','file'],['Settings','settings.manage','lock']
 ];
 const NI={Overview:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',Bills:'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6',Challans:'M1 4h14v12H1zM15 8h4l4 4v4h-8M5 19a2 2 0 1 0 0-.01M18 19a2 2 0 1 0 0-.01','Layout Editor':'M3 3h18v18H3zM3 9h18M9 21V9','Bill Entry':'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM8 7h8M8 11h6',Outstanding:'M3 3v18h18M7 15l4-4 3 3 5-6','Company Ledger':'M4 4h16v16H4zM4 9h16M9 4v16','Payments & AIT':'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',Companies:'M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3M2 21h20',Products:'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',Documents:'M14 2H6v20h12V6zM14 2v4h4','Staff & Access':'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',Backups:'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8',Settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
  plus:'M12 5v14M5 12h14',copy:'M8 8h12v12H8zM4 16V4h12',edit:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',print:'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',eye:'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',pdf:'M14 2H6v20h12V6zM14 2v4h4M12 11v6M9 14l3 3 3-3',upload:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',down:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',signed:'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',trash:'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',refresh:'M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6',logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',cal:'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18'};
@@ -41,6 +45,19 @@ const Pill=({value})=><span className={'pill pill-'+String(value||'draft').toLow
 const Field=({label,children,wide=false})=><div className={'field'+(wide?' wide':'')}><label>{label}</label>{children}</div>;
 const Input=({label,type='text',value,onChange,placeholder='',required=false,wide=false,step})=><Field label={label} wide={wide}><input aria-label={label} type={type} onClick={type==='date'?openNativeDatePicker:undefined} step={step} value={value??''} placeholder={placeholder} required={required} onChange={e=>onChange(e.target.value)}/></Field>;
 const Select=({label,value,onChange,items,wide=false,blank='Select'})=><Field label={label} wide={wide}><select aria-label={label} value={value||''} onChange={e=>onChange(e.target.value)}><option value="">{blank}</option>{items.map(x=><option key={x.id||x.value} value={x.id||x.value}>{x.name||x.label}</option>)}</select></Field>;
+function RecycleBin({onRestored,success,fail}){
+ const [items,setItems]=useState(null),[busy,setBusy]=useState('');
+ const load=()=>api('/recycle').then(r=>setItems(r.items||[])).catch(e=>{setItems([]);fail(e.message||'Could not load the Recycle Bin.')});
+ useEffect(()=>{load()},[]);
+ async function restore(i){setBusy(i.id);try{await api('/recycle',{method:'POST',body:JSON.stringify({id:i.id})});success(i.label+' restored.');await load();onRestored&&onRestored()}catch(e){fail(e.message||'Could not restore.')}finally{setBusy('')}}
+ async function purge(i){
+  if(!confirm('Delete "'+i.label+'" forever?\n\nThis cannot be undone.'))return;
+  setBusy(i.id);try{await api('/recycle?id='+encodeURIComponent(i.id),{method:'DELETE'});success(i.label+' deleted forever.');await load()}catch(e){fail(e.message||'Could not delete.')}finally{setBusy('')}
+ }
+ return <div className="data-card"><p className="small-note">Everything deleted in the app waits here. Restore brings it back exactly as it was. Delete forever cannot be undone.</p>
+  {items===null?<p className="small-note">Loading…</p>:<Table empty="The Recycle Bin is empty." columns={[{name:'TYPE',key:'typeLabel'},{name:'ITEM',key:'label'},{name:'DELETED',render:r=>String(r.deletedAt||'').slice(0,16).replace('T',' ')},{name:'DELETED BY',key:'deletedBy'},{name:'ACTIONS',render:r=><div className="icon-actions"><button type="button" className="bin-btn" disabled={busy===r.id} onClick={()=>restore(r)}>Restore</button><button type="button" className="bin-btn danger" disabled={busy===r.id} onClick={()=>purge(r)}>Delete forever</button></div>}]} rows={items}/>}
+ </div>
+}
 const Table=({columns,rows,empty='No records for this selection.'})=><div className="table-scroll"><table className="data-table"><thead><tr>{columns.map((c,i)=><th key={i} className={c.num?'num':c.name==='ACTIONS'?'act':''}>{typeof c==='string'?c:c.name}</th>)}</tr></thead><tbody>{rows?.length?rows.map((r,i)=><tr key={r.id||i}>{columns.map((c,j)=><td key={j} className={c.num?'num':''}>{typeof c==='string'?r[c]:typeof c.render==='function'?c.render(r):r[c.key]??'—'}</td>)}</tr>):<tr><td colSpan={columns.length} className="empty-state">{empty}</td></tr>}</tbody></table></div>;
 const Dialog=({title,onClose,children,onSave,busy=false,saveLabel='Save',documentForm=false,error=''})=><div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><div className={documentForm?"dialog document-dialog":"dialog"} role="dialog" aria-modal="true" aria-label={title||"Delivery challan"}>{title&&<div className="dialog-header"><h2>{title}</h2><button onClick={onClose} aria-label="Close"><Icon name="close"/></button></div>}<form onSubmit={onSave}><div className="dialog-body">{children}</div>{error&&<p className="error-message" role="alert" style={{margin:"0 20px 12px"}}>{error}</p>}<div className="dialog-footer"><button type="button" className="secondary-action" onClick={onClose}>Cancel</button><button type="submit" className="primary-action" disabled={busy}>{busy?'Saving…':saveLabel}</button></div></form></div></div>;
 const Action=({children,onClick,primary=false,danger=false,disabled=false,icon})=><button type="button" className={(primary?'primary-action':'secondary-action')+(danger?' danger-action':'')+(icon?' has-icon':'')} disabled={disabled} onClick={onClick}>{icon&&<Svg d={icon} size={16} sw={2.3}/>}{children}</button>;
@@ -356,7 +373,7 @@ export default function Portal(){
  }),[]);
  const previewFrameRef=useRef(null),signedInputRef=useRef(null),signedTargetRef=useRef(null);
  const [loadState,setLoadState]=useState({key:'',pending:false,settled:false,error:''});
- const allowed=p=>user&&(user.role==='owner'||user.permissions?.includes(p));
+ const allowed=p=>!!user&&(user.role==='owner'||(!!user.permissions?.includes(p)&&(user.role!=='factory'||ROLE_PRESETS.factory.includes(p))));
  // Only the Owner or an Administrator sees Delete (the server checks the same).
  const canDelete=!!user&&['owner','admin'].includes(user.role);
  const items=n=>cache[n]?.items||[];
@@ -556,7 +573,7 @@ export default function Portal(){
   finally{setUploading(false);signedTargetRef.current=null}
  }
  function documentActions(type,r,canEdit){
-  const signed=canEdit&&allowed('documents.read')?docs.filter(d=>d.refType===type&&d.refId===r.id):[];
+  const signed=canEdit&&allowed('documents.read')&&user?.role!=='factory'?docs.filter(d=>d.refType===type&&d.refId===r.id):[];
   const what=type==='bills'?'bill':'challan';
   return <div className="icon-actions">
    {canEdit&&<IconAction kind="edit" label={'Edit '+what} onClick={()=>act(type,r)}/>}
@@ -598,23 +615,23 @@ export default function Portal(){
  }
  async function deleteBill(bill){
   const no=String(bill.billNo??'');
-  if(!confirm('Delete bill #'+no+' permanently?\n\nIt will be removed from Bills, Bill Entry, Outstanding and Company Ledger. This cannot be undone.'))return;
+  if(!confirm('Delete bill #'+no+'?\n\nIt will be removed from Bills, Bill Entry, Outstanding and Company Ledger and moved to Settings → Recycle Bin, where you can restore it.'))return;
   const typed=prompt('To confirm, type the bill number: '+no);
   if(typed===null)return;
   if(typed.trim()!==no){safe('Bill number did not match. Nothing was deleted.');return}
   try{
    await api('/records/bills?id='+encodeURIComponent(bill.id)+'&confirm='+encodeURIComponent(no),{method:'DELETE'});
-   await fetchSet('bills');success('Bill #'+no+' deleted.');
+   await fetchSet('bills');success('Bill #'+no+' moved to the Recycle Bin.');
   }catch(error){safe(error.message||'Could not delete the bill.')}
  }
  async function deleteCompany(c){
-  if(!confirm('Delete company "'+c.name+'" permanently?\n\nOnly a company with no bills, challans or payments can be deleted. This cannot be undone.'))return;
+  if(!confirm('Delete company "'+c.name+'"?\n\nOnly a company with no bills, challans or payments can be deleted. It moves to Settings → Recycle Bin and can be restored.'))return;
   try{await api('/records/companies?id='+encodeURIComponent(c.id),{method:'DELETE'});await fetchSet('companies');success('Company "'+c.name+'" deleted.')}
   catch(error){safe(error.message||'Could not delete the company.')}
  }
  async function deleteChallan(challan){
   const no=String(challan.challanNo??'');
-  if(!confirm('Delete challan #'+no+' permanently?\n\nBills already made from it keep their own copy of the challan number and date. This cannot be undone.'))return;
+  if(!confirm('Delete challan #'+no+'?\n\nIt moves to Settings → Recycle Bin, where you can restore it. Bills made from it keep their own copy of the challan number and date.'))return;
   const typed=prompt('To confirm, type the challan number: '+no);
   if(typed===null)return;
   if(typed.trim()!==no){safe('Challan number did not match. Nothing was deleted.');return}
@@ -656,6 +673,7 @@ export default function Portal(){
   }catch(error){safe(error.message||'Could not save the cylinder bill.');throw error}
  }
  async function deleteCylinder(id){
+  if(!confirm('Delete this cylinder bill? It moves to Settings → Recycle Bin and can be restored.'))return;
   try{await api('/records/cylinders?id='+encodeURIComponent(id),{method:'DELETE'});await refreshOutstanding();success('Cylinder bill deleted.')}
   catch(error){safe(error.message||'Could not delete the cylinder bill.')}
  }
@@ -669,7 +687,7 @@ export default function Portal(){
  async function previewBackup(b){try{const p=await api('/backup',{method:'POST',body:JSON.stringify({action:'preview',id:b.id})});alert('Backup '+p.createdAt+'\n'+JSON.stringify(p.counts,null,2))}catch(e){safe(e.message)}}
  async function viewDocument(d){const ext=String(d.name||'').split('.').pop().toLowerCase();const type={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',txt:'text/plain'}[ext]||d.mimeType||'';if(!type){getDocument(d);return}setDocView({name:d.name,loading:true});try{const response=await api('/documents/'+d.id,{raw:true});const blob=new Blob([await response.blob()],{type});setDocView({name:d.name,url:URL.createObjectURL(blob),image:type.startsWith('image/'),doc:d})}catch(e){setDocView(null);safe(e.message)}}
  function closeDocView(){if(docView?.url)URL.revokeObjectURL(docView.url);setDocView(null)}
- async function deleteDocument(d){if(!confirm('Delete "'+d.name+'" permanently?\n\nThe file will be removed from the app and from Google Drive. This cannot be undone.'))return;try{await api('/documents/'+d.id,{method:'DELETE'});await fetchSet('documents');success('"'+d.name+'" deleted.')}catch(e){safe(e.message)}}
+ async function deleteDocument(d){if(!confirm('Delete "'+d.name+'"?\n\nIt moves to Settings → Recycle Bin, where you can restore it.'))return;try{await api('/documents/'+d.id,{method:'DELETE'});await fetchSet('documents');success('"'+d.name+'" deleted.')}catch(e){safe(e.message)}}
  async function getDocument(d){try{const response=await api('/documents/'+d.id,{raw:true});const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=d.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2500)}catch(e){safe(e.message)}}
  async function submitSettings(e){e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);try{await api('/records/settings',{method:'POST',body:JSON.stringify(Object.fromEntries(f.entries()))});await fetchSet('settings');success('Settings updated.')}catch(e){safe(e.message)}finally{setBusy(false)}}
  async function counterChange(type,next){
@@ -680,9 +698,11 @@ export default function Portal(){
  
  if(!authReady)return <div className="portal-shell"><aside className="portal-sidebar" aria-hidden="true"><div className="sidebar-top pf-brand"><img src="/pinacle-logo.png" alt=""/><strong>PINACLE FOILS LTD</strong><small>Printing &amp; Packaging ERP</small></div><div className="portal-skeleton-menu"/></aside><main className="portal-main"><header className="portal-top"><div className="portal-skeleton portal-skeleton-title"/></header><div className="portal-body"><div className="portal-skeleton portal-skeleton-heading"/><div className="portal-skeleton-grid">{[1,2,3,4].map(i=><div key={i} className="portal-skeleton portal-skeleton-card"/>)}</div><div className="portal-skeleton portal-skeleton-table"/></div></main></div>;
  if(!user)return <div style={{padding:45}}><p>{error||'Access denied.'}</p><a href="/login">Return to login</a></div>;
- const available=NAV.filter(n=>allowed(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&allowed('reports.read')));
+ const available=NAV.filter(n=>allowed(n[1])||(['Bill Entry','Outstanding','Company Ledger'].includes(n[0])&&allowed('reports.read'))||(n[0]==='Settings'&&(allowed('staff.manage')||allowed('backups.manage'))));
+ const settingsTabs=SETTINGS_TABS.filter(t=>(t[0]==='Recycle Bin'?canDelete:allowed(t[2])));
+ const inSettings=SETTINGS_SCREENS.includes(screen);
  const headingAction={Bills:allowed('bills.write')||allowed('bills.create')?'New Bill':null,Challans:allowed('challans.write')||allowed('challans.create')?'New Challan':null,Companies:allowed('companies.write')?'New Company':null,Products:allowed('products.write')?'New Product':null,'Payments & AIT':allowed('payments.write')?'Post Payment':null,Documents:allowed('documents.write')?'Upload Document':null,'Staff & Access':null,Backups:allowed('backups.manage')?'Backup Now':null}[screen];
- const headingDesc={Overview:'Your operations at a glance.',Bills:'Create, review and post invoices.',Challans:'Delivery documentation and serial tracking.','Bill Entry':'Excel-style register organised by year and month.',Outstanding:'Company-by-company monthly receivables.','Company Ledger':'Annual ledger with rolling balances.','Payments & AIT':'Company-level receipts, AIT and adjustments.',Companies:'Customers, contacts and opening balances.',Products:'Your reusable product catalogue.',Documents:'Private files securely stored in Google Drive.','Staff & Access':'Manage accounts and exact permissions.',Backups:'Encrypted, restorable Google Drive archives.','Layout Editor':'Design the paper format of bills and challans.',Settings:'Company identity and sequential numbering.'}[screen];
+ const headingDesc={Overview:'Your operations at a glance.',Bills:'Create, review and post invoices.',Challans:'Delivery documentation and serial tracking.','Bill Entry':'Excel-style register organised by year and month.',Outstanding:'Company-by-company monthly receivables.','Company Ledger':'Annual ledger with rolling balances.','Payments & AIT':'Company-level receipts, AIT and adjustments.',Companies:'Customers, contacts and opening balances.',Products:'Your reusable product catalogue.',Documents:'Private files securely stored in Google Drive.','Staff & Access':'Manage accounts and exact permissions.',Backups:'Encrypted, restorable Google Drive archives.','Layout Editor':'Design the paper format of bills and challans.',Settings:'Company identity and sequential numbering.','Recycle Bin':'Deleted bills, challans, companies and files. Restore them if they were removed by mistake.'}[screen];
  const latestBills=bills.filter(isAccountedBill);
  const outstandingTotal=companies.reduce((sum,c)=>sum+Number(c.openingPaisa||0),0)+latestBills.reduce((sum,b)=>sum+b.totalPaisa,0)+payments.reduce((sum,p)=>sum+(p.cylinderPaisa||0)-(p.chequePaisa||0)-(p.aitPaisa||0)-(p.rejectPaisa||0),0);
  const nowMonth=today().slice(0,7),monthlyBills=latestBills.filter(b=>b.postingDate?.startsWith(nowMonth));
@@ -691,10 +711,10 @@ export default function Portal(){
  return <><div className="portal-shell">
  <aside className={'portal-sidebar'+(sidebar?' open':'')}><div className="sidebar-top pf-brand"><img src="/pinacle-logo.png" alt="Pinacle Foils Limited logo"/><strong>PINACLE FOILS LTD</strong><small>Printing &amp; Packaging ERP</small></div><div style={{paddingBottom:12}}>{available.map((n,i)=>{
  const label=SEP[n[0]];const show=i===0||label!==SEP[available[i-1][0]];
- return <div key={n[0]}>{show&&<div className="sidebar-label">{label}</div>}<div className="sidebar-menu"><button className={screen===n[0]?'active':''} onClick={()=>navTo(n[0])}><Svg d={n[0]} size={18}/>{n[0]}</button></div></div>})}</div><div className="sidebar-bottom"><button type="button" className="sidebar-signout" onClick={logoutPortal}><Svg d="logout" size={18}/>Sign out</button><p>Pinnacle Foils ERP · v2.0</p></div></aside>
- <main className="portal-main"><header className="portal-top"><div className="breadcrumb"><button className="mobile-trigger" onClick={()=>setSidebar(!sidebar)} aria-label="Menu"><Icon name="menu"/></button> Workspace / <strong style={{color:'#344f3c'}}>{screen}</strong></div><div className="user-menu"><span className="top-date"><Svg d="cal" size={14}/>{new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</span><span className="top-name">{user.name||user.email} · {user.role}</span><span className="top-avatar" title={(user.name||user.email)+' · '+user.role}>{String(user.name||user.email||'?').split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span></div></header>
- <div className="portal-body"><div className="page-heading">
-  {screen!=='Staff & Access'&&<div><div className="heading-title"><Svg d={screen} size={26}/><h1>{screen}</h1></div><p>{headingDesc}</p></div>}
+ return <div key={n[0]}>{show&&<div className="sidebar-label">{label}</div>}<div className="sidebar-menu"><button className={(n[0]==='Settings'?inSettings:screen===n[0])?'active':''} onClick={()=>navTo(n[0]==='Settings'?(settingsTabs[0]?.[0]||'Settings'):n[0])}><Svg d={n[0]} size={18}/>{n[0]}</button></div></div>})}</div><div className="sidebar-bottom"><button type="button" className="sidebar-signout" onClick={logoutPortal}><Svg d="logout" size={18}/>Sign out</button><p>Pinnacle Foils ERP · v2.0</p></div></aside>
+ <main className="portal-main"><header className="portal-top"><div className="breadcrumb"><button className="mobile-trigger" onClick={()=>setSidebar(!sidebar)} aria-label="Menu"><Icon name="menu"/></button> {inSettings?'Settings':'Workspace'} / <strong style={{color:'#344f3c'}}>{inSettings&&screen==='Settings'?'General':screen}</strong></div><div className="user-menu"><span className="top-date"><Svg d="cal" size={14}/>{new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</span><span className="top-name">{user.name||user.email} · {user.role}</span><span className="top-avatar" title={(user.name||user.email)+' · '+user.role}>{String(user.name||user.email||'?').split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span></div></header>
+ <div className="portal-body">{inSettings&&<nav className="settings-tabs" aria-label="Settings sections">{settingsTabs.map(t=><button key={t[0]} type="button" className={screen===t[0]?'active':''} onClick={()=>navTo(t[0])}><Svg d={t[0]==='Settings'?'Settings':t[0]==='Recycle Bin'?'trash':t[0]==='Staff & Access'?t[0]:t[0]} size={16}/>{t[1]}</button>)}</nav>}<div className="page-heading">
+  {screen!=='Staff & Access'&&<div><div className="heading-title"><Svg d={screen==='Recycle Bin'?'trash':screen} size={26}/><h1>{screen==='Settings'?'General settings':screen}</h1></div><p>{headingDesc}</p></div>}
   <div className="portal-refresh-actions">
    <Action icon="refresh" disabled={refreshing} onClick={()=>refresh()}>{refreshing?'Refreshing…':'Refresh'}</Action>
    {!firstLoad&&screen!=='Bills'&&screen!=='Challans'&&actionButton()}
@@ -724,6 +744,7 @@ export default function Portal(){
   </div>}
  {screen==='Company Ledger'&&<div className="data-card"><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}</select></div>{report?.type==='companywise'&&<LedgerYear report={report} canNote={allowed('payments.write')||allowed('bills.write')} onSaveNote={saveBillNote}/>}</div>}
  {screen==='Documents'&&<div className="data-card"><Table columns={[{name:'NAME',key:'name'},{name:'TYPE',key:'category'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'SIZE',render:r=>(r.size/1024).toFixed(0)+' KB'},{name:'UPLOADED',render:r=>String(r.createdAt||'').slice(0,10)},{name:'ACTIONS',render:r=><div className="icon-actions"><IconAction kind="eye" label={'Preview '+r.name} onClick={()=>viewDocument(r)}/><IconAction kind="down" label={'Download '+r.name} onClick={()=>getDocument(r)}/>{allowed('documents.write')&&<IconAction kind="trash" label={'Delete '+r.name} onClick={()=>deleteDocument(r)}/>}</div>}]} rows={docs}/></div>}
+ {screen==='Recycle Bin'&&canDelete&&<RecycleBin onRestored={()=>{['bills','challans','companies','documents'].forEach(k=>fetchSet(k));refreshOutstanding&&refreshOutstanding()}} success={success} fail={safe}/>}
  {screen==='Staff & Access'&&<StaffManagement staff={staff} currentUser={user} onRefresh={()=>fetchSet('staff')}/>}
   {screen==='Backups'&&<div className="data-card"><p className="small-note">Scheduled daily at 01:00 Asia/Dhaka (19:00 UTC). Each archive is AES-256-GCM encrypted before upload. Drive integration requires private OAuth or Shared Drive credentials.</p><Table columns={[{name:'BACKUP',key:'name'},{name:'CREATED',key:'createdAt'},{name:'SOURCE',key:'source'},{name:'SIZE',render:r=>((r.bytes||0)/1024).toFixed(0)+' KB'},{name:'',render:r=><div className="action-pair"><Action onClick={()=>previewBackup(r)}>Preview</Action>{user.role==='owner'&&<button className="danger-action" onClick={()=>restoreBackup(r)}>Restore</button>}</div>}]} rows={items('backups')}/><p className="dashboard-footnote">Restore is owner-only and merges archived records; review current entries before restoring. Keep encryption key separately backed up.</p></div>}
  {screen==='Settings'&&<div className="panel-grid"><div className="data-card"><h3>Company details</h3><form key={JSON.stringify(settings)} onSubmit={submitSettings} className="form-grid"><Field label="REGISTERED COMPANY NAME"><input name="companyName" defaultValue={settings.companyName||''}/></Field><Field label="TAGLINE"><input name="tagline" defaultValue={settings.tagline||''}/></Field><Field label="BENGALI COMPANY NAME"><input name="companyNameBn" defaultValue={settings.companyNameBn||''}/></Field><Field label="INDUSTRY"><input name="industry" defaultValue={settings.industry||''}/></Field><Field label="REGISTRATION NUMBER"><input name="registrationNo" defaultValue={settings.registrationNo||''}/></Field><Field label="LICENSE NUMBER"><input name="licenseNo" defaultValue={settings.licenseNo||''}/></Field><Field label="FACTORY CLASS"><input name="factoryClass" defaultValue={settings.factoryClass||''}/></Field><Field label="BUSINESS PHONE"><input name="phone" defaultValue={settings.phone||''}/></Field><Field label="BUSINESS EMAIL"><input name="email" defaultValue={settings.email||''}/></Field><Field label="OFFICE ADDRESS" wide><textarea name="officeAddress" defaultValue={settings.officeAddress||''}/></Field><Field label="DEFAULT VAT %"><input name="vatPercent" type="number" step="any" defaultValue={settings.vatPercent??15}/></Field><div className="wide"><button type="submit" disabled={busy} className="primary-action">Save company details</button></div></form></div><div className="data-card"><h3>Google Drive</h3>

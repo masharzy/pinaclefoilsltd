@@ -10,6 +10,7 @@ import {encryptField,decryptField} from '@/lib/crypto';
 import {txt,safeDate,now} from '@/lib/helpers';
 import {COMPANY} from '@/lib/company';
 import {can,canDeleteBills} from '@/lib/permissions';
+import {binInTransaction} from '@/lib/recycle';
 export const runtime='nodejs';
 const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],cylinders:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
 const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
@@ -215,7 +216,7 @@ export async function DELETE(req,{params}){
  }catch(e){return handle(e)}
 }
 
-// Permanently removes a bill from the app (Bills, Bill Entry, Outstanding and Company Ledger).
+// Moves a bill to the Recycle Bin (Settings) and removes it from the app (Bills, Bill Entry, Outstanding and Company Ledger).
 // A copy is kept only in the audit log, which the app never shows, so a mistake can still be traced.
 async function deleteBill(req){
  sameOrigin(req);
@@ -232,6 +233,7 @@ async function deleteBill(req){
   if(!snapshot.exists)throw new HttpError(404,'Bill not found');
   const bill=snapshot.data();
   if(String(bill.billNo??'')!==confirmNo)throw new HttpError(400,'Bill number does not match. Nothing was deleted.');
+  binInTransaction(tx,firestore,{type:'bills',id,data:bill,label:'Bill #'+(bill.billNo??'')+(bill.duplicated?' (Duplicated)':''),user,at:now()});
   tx.delete(ref);
   tx.create(audit,{action:'delete',type:'bills',recordId:id,billNo:bill.billNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(bill)});
  });
@@ -254,6 +256,7 @@ async function deleteChallan(req){
   if(!snapshot.exists)throw new HttpError(404,'Challan not found');
   const challan=snapshot.data();
   if(String(challan.challanNo??'')!==confirmNo)throw new HttpError(400,'Challan number does not match. Nothing was deleted.');
+  binInTransaction(tx,firestore,{type:'challans',id,data:challan,label:'Challan #'+(challan.challanNo??''),user,at:now()});
   tx.delete(ref);
   tx.create(firestore.collection('audit').doc(),{action:'delete',type:'challans',recordId:id,challanNo:challan.challanNo??'',at:now(),by:user.uid,snapshot:JSON.stringify(challan)});
  });
@@ -359,7 +362,7 @@ async function deleteCompany(req){
   if(found.size)used.push(found.size+(found.size===500?'+':'')+' '+label+(found.size===1?'':'s'));
  }
  if(used.length)throw new HttpError(409,'This company cannot be deleted because it has '+used.join(', ')+'. Delete or move those first.');
- await ref.delete();
+ await firestore.runTransaction(async tx=>{binInTransaction(tx,firestore,{type:'companies',id,data:snap.data(),label:'Company: '+(snap.data().name||id),user,at:now()});tx.delete(ref)});
  await firestore.collection('audit').add({action:'delete',type:'companies',recordId:id,name:snap.data().name||'',at:now(),by:user.uid,snapshot:JSON.stringify(snap.data())});
  return json({ok:true});
 }
@@ -371,7 +374,7 @@ async function deleteCylinder(req){
  const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
  const firestore=db();const ref=firestore.collection('cylinders').doc(String(id));
  const snap=await ref.get();if(!snap.exists)throw new HttpError(404,'Cylinder bill not found');
- await ref.delete();
+ await firestore.runTransaction(async tx=>{binInTransaction(tx,firestore,{type:'cylinders',id,data:snap.data(),label:'Cylinder bill '+(snap.data().billNo||snap.data().cylinderBillNo||id),user,at:now()});tx.delete(ref)});
  await firestore.collection('audit').add({action:'delete',type:'cylinders',recordId:id,at:now(),by:user.uid,snapshot:JSON.stringify(snap.data())});
  return json({ok:true});
 }
