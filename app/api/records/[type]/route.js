@@ -207,6 +207,7 @@ export async function DELETE(req,{params}){
   if((await params).type==='bills')return await deleteBill(req);
   if((await params).type==='challans')return await deleteChallan(req);
   if((await params).type==='cylinders')return await deleteCylinder(req);
+  if((await params).type==='companies')return await deleteCompany(req);
   sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   // Soft deactivation: financial history remains intact.
   await db().collection(type).doc(id).update({active:false,updatedAt:now()});
@@ -342,6 +343,27 @@ async function setSheetColumns(user,input){
  await ref.update({sheetColumns,updatedAt:now(),updatedBy:user.uid});
  return {ok:true,sheetColumns};
 }
+// Removes a company that was never used. A company with bills, challans, payments or cylinder bills cannot be deleted,
+// because its accounts would lose their owner; the message says what is linked.
+async function deleteCompany(req){
+ sameOrigin(req);
+ const user=await authorize(req);
+ if(!canDeleteBills(user))throw new HttpError(403,'Only the Owner or an Administrator can delete companies.');
+ await limitMutation(user,'records-delete-companies');
+ const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+ const firestore=db();const ref=firestore.collection('companies').doc(String(id));
+ const snap=await ref.get();if(!snap.exists)throw new HttpError(404,'Company not found');
+ const used=[];
+ for(const [name,label] of [['bills','bill'],['challans','challan'],['payments','payment'],['cylinders','cylinder bill']]){
+  const found=await firestore.collection(name).where('companyId','==',String(id)).limit(500).get();
+  if(found.size)used.push(found.size+(found.size===500?'+':'')+' '+label+(found.size===1?'':'s'));
+ }
+ if(used.length)throw new HttpError(409,'This company cannot be deleted because it has '+used.join(', ')+'. Delete or move those first.');
+ await ref.delete();
+ await firestore.collection('audit').add({action:'delete',type:'companies',recordId:id,name:snap.data().name||'',at:now(),by:user.uid,snapshot:JSON.stringify(snap.data())});
+ return json({ok:true});
+}
+
 async function deleteCylinder(req){
  sameOrigin(req);
  const user=await authorize(req,'payments.write');
