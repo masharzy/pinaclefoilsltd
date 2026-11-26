@@ -6,6 +6,7 @@ export function proxy(request){
    "default-src 'self'",
    "base-uri 'self'",
    "object-src 'self' blob:",
+   "worker-src 'self' blob:",
    "frame-ancestors 'none'",
    "form-action 'self'",
    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdnjs.cloudflare.com https://www.google.com https://www.gstatic.com`,
