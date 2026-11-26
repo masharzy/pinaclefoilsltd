@@ -274,3 +274,11 @@
 .bin-btn.danger{border-color:#b42318;color:#b42318}
 .bin-btn.danger:hover{background:#fdecea}
 .bin-btn:disabled{opacity:.5;cursor:default}
+
+/* Cylinder & Shade Card */
+.portal-shell .sc-years{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 2px 12px}
+.portal-shell .sc-chip{padding:5px 12px;border-radius:999px;border:1px solid #c9d8d2;background:#fff;color:#000;font-weight:600;font-size:12px;cursor:pointer}
+.portal-shell .sc-chip.on{background:#0f766e;border-color:#0f766e;color:#fff}
+.portal-shell .sc-count{margin-left:auto;font-size:12px;font-weight:700;color:#000;background:#eef5f2;padding:4px 10px;border-radius:7px}
+.portal-shell .sc-table td,.portal-shell .sc-table th{white-space:nowrap}
+.portal-shell .search-row-actions select{min-width:190px;max-width:260px}

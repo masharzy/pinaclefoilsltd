@@ -34,7 +34,7 @@ export async function POST(req){
    if(data.duplicated!==true&&originalSerialExists(await serialQuery(firestore.collection(item.type),item.type,data[field]).get()))
     throw new HttpError(409,(item.type==='bills'?'Bill':'Challan')+' number '+data[field]+' is already used by another record. Nothing was restored.');
   }
-  if(item.type==='bills'||item.type==='challans'||item.type==='cylinders'){
+  if(item.type==='bills'||item.type==='challans'||item.type==='cylinders'||item.type==='shadecards'){
    const c=await firestore.collection('companies').doc(String(data.companyId||'')).get();
    if(data.companyId&&!c.exists)throw new HttpError(409,'The company of this record was deleted. Restore the company first.');
   }
