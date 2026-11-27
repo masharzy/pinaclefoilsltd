@@ -80,7 +80,7 @@ export default function LedgerYear({report,canNote=false,onSaveNote,onPayment=nu
  };
  return <section className="os-sheet ly-sheet">
   <header className="os-sheet-head">
-   <div><h3>{report.company}</h3><span>{report.fullName!==report.company?report.fullName+' · ':''}Year {year} · Opening {year-1} balance {money(report.openingPaisa)}</span></div>
+   <div><h3>{report.company}</h3><span>Year {year} · Opening {year-1} balance {money(report.openingPaisa)}</span></div>
    <div className="os-sheet-tools">{onPayment&&<button type="button" className="primary-action pay-btn" onClick={onPayment}>Payment</button>}<button type="button" className="secondary-action" onClick={exportCsv}>Export CSV</button></div>
   </header>
   <div className="table-scroll"><table className="data-table os-sheet-table ly-table">

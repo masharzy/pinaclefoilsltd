@@ -14,7 +14,7 @@ function magic(buf,extension){
  if(extension==='csv')return !buf.includes(0);
  return false;
 }
-export async function GET(req){try{await authorize(req,'documents.read');const refType=new URL(req.url).searchParams.get('refType');if(refType==='shadecards'){const found=await db().collection('documents').where('refType','==','shadecards').limit(3000).get();return json({items:found.docs.map(d=>({id:d.id,...d.data(),driveId:undefined})).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))})}const snaps=await db().collection('documents').orderBy('createdAt','desc').limit(200).get();return json({items:snaps.docs.map(d=>({id:d.id,...d.data(),driveId:undefined}))})}catch(e){return handle(e)}}
+export async function GET(req){try{await authorize(req,'documents.read');const refType=new URL(req.url).searchParams.get('refType');if(refType==='shadecards'){const cid=new URL(req.url).searchParams.get('companyId');const base=db().collection('documents').where('refType','==','shadecards');const found=await (cid?base.where('companyId','==',String(cid)):base).limit(5000).get();return json({items:found.docs.map(d=>({id:d.id,...d.data(),driveId:undefined})).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))})}const snaps=await db().collection('documents').orderBy('createdAt','desc').limit(200).get();return json({items:snaps.docs.map(d=>({id:d.id,...d.data(),driveId:undefined}))})}catch(e){return handle(e)}}
 export async function POST(req){
  try{sameOrigin(req);const u=await authorize(req,'documents.write');await limitMutation(u,'documents-upload',12,3600000);
   const size=Number(req.headers.get('content-length')||0);if(size>4_200_000)throw new HttpError(413,'Max 4MB per file on serverless upload');

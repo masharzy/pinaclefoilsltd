@@ -1,0 +1,22 @@
+// Cylinder List workbooks, converted sheet by sheet. Read by /api/shadecards/import only.
+export const IMPORTS={
+ 'orion':()=>import('./orion.json'),
+ 'skf':()=>import('./skf.json'),
+ 'popular':()=>import('./popular.json'),
+ 'ibn-sina':()=>import('./ibn-sina.json'),
+ 'beximco':()=>import('./beximco.json'),
+ 'opsonin':()=>import('./opsonin.json'),
+ 'pharmacil':()=>import('./pharmacil.json'),
+ 'nuvista':()=>import('./nuvista.json'),
+ 'reneta':()=>import('./reneta.json'),
+ 'jmi':()=>import('./jmi.json'),
+ 'general':()=>import('./general.json'),
+ 'acme-lab':()=>import('./acme-lab.json'),
+ 'radiant':()=>import('./radiant.json'),
+ 'incepta':()=>import('./incepta.json'),
+ 'opsosaline':()=>import('./opsosaline.json'),
+ 'pharmasia':()=>import('./pharmasia.json'),
+ 'pacific':()=>import('./pacific.json'),
+ 'bio-pharma':()=>import('./bio-pharma.json'),
+ 'navana-pharm':()=>import('./navana-pharm.json'),
+};

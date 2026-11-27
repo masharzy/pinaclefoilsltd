@@ -107,7 +107,7 @@ export function CompanySheet({sheet,year,month,canPay,canEditCompany,onSavePaid,
 
  return <section className="os-sheet">
   <header className="os-sheet-head">
-   <div><h3>{sheet.shortName||sheet.company}</h3><span>{sheet.shortName?sheet.company+' · ':''}{MONTHS[month-1]} {year} · {reportDate}</span></div>
+   <div><h3>{sheet.shortName||sheet.company}</h3><span>{MONTHS[month-1]} {year} · {reportDate}</span></div>
    <div className="os-sheet-tools">
     {canEditCompany&&<span className="os-cols">Extra columns:
      {EXTRA.map(([k,l])=><label key={k}><input type="checkbox" checked={!!cols[k]} disabled={busy} onChange={e=>run(()=>onSaveColumns({...cols,[k]:e.target.checked}))}/>{l}</label>)}

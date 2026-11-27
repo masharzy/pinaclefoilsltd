@@ -29,11 +29,25 @@ export async function POST(req){
   const snap=await binRef.get();if(!snap.exists)throw new HttpError(404,'Item is not in the Recycle Bin');
   const item=snap.data();if(!BIN_TYPES[item.type])throw new HttpError(400,'Unknown item type');
   const data=JSON.parse(item.data);const target=firestore.collection(item.type).doc(item.recordId);
+  if(item.type==='shadelists'){
+   const c=await firestore.collection('companies').doc(String(data.folder.companyId||'')).get();
+   if(!c.exists)throw new HttpError(409,'The company of this list was deleted. Restore the company first.');
+   if((await firestore.collection('shadefolders').doc(item.recordId).get()).exists)throw new HttpError(409,'This list already exists.');
+   const writer=firestore.bulkWriter();
+   writer.set(firestore.collection('shadefolders').doc(item.recordId),data.folder);
+   data.rows.forEach(({id,...r})=>writer.set(firestore.collection('shadecards').doc(id),r));
+   writer.delete(binRef);
+   await writer.close();
+   await firestore.collection('audit').add({action:'restore',type:'shadelists',recordId:item.recordId,count:data.rows.length,at:now(),by:user.uid});
+   return json({ok:true});
+  }
   if(item.type==='bills'||item.type==='challans'){
    const field=item.type==='bills'?'billNo':'challanNo';
    if(data.duplicated!==true&&originalSerialExists(await serialQuery(firestore.collection(item.type),item.type,data[field]).get()))
     throw new HttpError(409,(item.type==='bills'?'Bill':'Challan')+' number '+data[field]+' is already used by another record. Nothing was restored.');
   }
+  if(item.type==='shadecards'&&data.folderId&&!(await firestore.collection('shadefolders').doc(data.folderId).get()).exists)
+   throw new HttpError(409,'The list of this cylinder was deleted. Restore the list first.');
   if(item.type==='bills'||item.type==='challans'||item.type==='cylinders'||item.type==='shadecards'){
    const c=await firestore.collection('companies').doc(String(data.companyId||'')).get();
    if(data.companyId&&!c.exists)throw new HttpError(409,'The company of this record was deleted. Restore the company first.');

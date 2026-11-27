@@ -48,7 +48,7 @@ const moneyCell=(p)=><span style={{fontVariantNumeric:'tabular-nums'}}>{fmt(p)}<
 const Pill=({value})=><span className={'pill pill-'+String(value||'draft').toLowerCase()}>{value||'draft'}</span>;
 const Field=({label,children,wide=false})=><div className={'field'+(wide?' wide':'')}><label>{label}</label>{children}</div>;
 const Input=({label,type='text',value,onChange,placeholder='',required=false,wide=false,step})=><Field label={label} wide={wide}><input aria-label={label} type={type} onClick={type==='date'?openNativeDatePicker:undefined} step={step} value={value??''} placeholder={placeholder} required={required} onChange={e=>onChange(e.target.value)}/></Field>;
-const Select=({label,value,onChange,items,wide=false,blank='Select'})=><Field label={label} wide={wide}><select aria-label={label} value={value||''} onChange={e=>onChange(e.target.value)}><option value="">{blank}</option>{items.map(x=><option key={x.id||x.value} value={x.id||x.value}>{x.name||x.label}</option>)}</select></Field>;
+const Select=({label,value,onChange,items,wide=false,blank='Select'})=><Field label={label} wide={wide}><select aria-label={label} value={value||''} onChange={e=>onChange(e.target.value)}><option value="">{blank}</option>{items.map(x=><option key={x.id||x.value} value={x.id||x.value}>{x.shortName||x.name||x.label}</option>)}</select></Field>;
 function RecycleBin({onRestored,success,fail}){
  const [items,setItems]=useState(null),[busy,setBusy]=useState('');
  const load=()=>api('/recycle').then(r=>setItems(r.items||[])).catch(e=>{setItems([]);fail(e.message||'Could not load the Recycle Bin.')});
@@ -306,7 +306,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,dupli
     <BillField label="VAT Challan Date" type="date" value={form.vatChallanDate} onChange={v=>change('vatChallanDate',v)} note="Optional"/>
    </div>
   </div>
-  <label className="bill-layout-field bill-company"><span>Name of Client:</span><select aria-label="Name of Client" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{byName(companies).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+  <label className="bill-layout-field bill-company"><span>Name of Client:</span><select aria-label="Name of Client" required value={form.companyId} onChange={e=>setForm(f=>({...f,companyId:e.target.value,challanId:''}))}><option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}</select></label>
   <div className="bill-layout-field"><span>Address:</span><div className="bill-address">{company?.address||''}</div></div>
   <datalist id="bill-products">{products.map(product=><option key={product.id} value={product.name}/>)}</datalist>
   <div className="bill-table-scroll"><BillTable items={form.items} vatPercent={Number(form.vatPercent||0)} calculation={billCalc} renderItem={(item,i)=><>
@@ -325,7 +325,7 @@ function BillForm({kind,companies,challans,products,editing,onClose,onDone,dupli
    orderDate:<BillDateInput label="Order date" value={form.orderDate} onChange={v=>change('orderDate',v)}/>,
    date:<BillDateInput label="Delivery date" required value={form.date} onChange={v=>change('date',v)}/>,
    company:<select aria-label="Company" required value={form.companyId} onChange={e=>change('companyId',e.target.value)}>
-    <option value="">Select company</option>{byName(companies).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+    <option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}
    </select>,
    vatChallanNo:<input aria-label="VAT challan number" value={form.vatChallanNo} onChange={e=>change('vatChallanNo',e.target.value)}/>,
    item:(item,i)=>({
@@ -382,7 +382,7 @@ export default function Portal(){
  const canDelete=!!user&&['owner','admin'].includes(user.role);
  const items=n=>cache[n]?.items||[];
  const companies=items('companies'),bills=items('bills'),challans=items('challans'),products=items('products'),payments=items('payments'),docs=items('documents'),staff=items('staff');
- const cname=id=>companies.find(x=>x.id===id)?.name||'—';
+ const cname=id=>{const c=companies.find(x=>x.id===id);return c?(c.shortName||c.name):'—'};
  const safe=err=>{setNotice('');setError(err)};
  const success=x=>{setError('');setNotice(x||'Saved successfully.')};
  async function fetchSet(key,{force=true}={}){
@@ -771,7 +771,7 @@ export default function Portal(){
  {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
  {modal==='products'?<ProductForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('products')} fail={safe}/>:null}
- {modal==='ledgerPayment'&&companyId?<PaymentDialog companyId={companyId} companyName={companies.find(c=>c.id===companyId)?.name||''} onClose={()=>setModal('')} fail={safe} onDone={async(n)=>{await refreshOutstanding();success('Payment posted for '+n+' bill'+(n===1?'':'s')+'.')}}/>:null}
+ {modal==='ledgerPayment'&&companyId?<PaymentDialog companyId={companyId} companyName={(c=>c?.shortName||c?.name||'')(companies.find(c=>c.id===companyId))} onClose={()=>setModal('')} fail={safe} onDone={async(n)=>{await refreshOutstanding();success('Payment posted for '+n+' bill'+(n===1?'':'s')+'.')}}/>:null}
  {modal==='payments'?<PaymentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('payments')} fail={safe}/>:null}
  
  {modal==='documents'?<DocumentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('documents')} fail={safe}/>:null}

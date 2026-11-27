@@ -6,21 +6,35 @@ import {txt,safeDate,now} from '@/lib/helpers';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 // Cylinder & Shade Card register: one row per cylinder, per company (the Cylinder List workbooks).
+// A list either uses the standard columns, or its own columns (a sheet of the workbook): then every row keeps `cells`, one text per column.
 const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
-const clean=x=>({folderId:txt(x.folderId,128),
+const clean=x=>({
  productName:txt(x.productName,160),code:txt(x.code,60),bco:txt(x.bco,60),remakeBco:txt(x.remakeBco,60),
  date:safeDate(x.date)?x.date:'',remakeDate:safeDate(x.remakeDate)?x.remakeDate:'',approvedDate:safeDate(x.approvedDate)?x.approvedDate:'',
  width:txt(x.width,20),color:txt(x.color,20),ups:txt(x.ups,20),dar:txt(x.dar,80),maker:txt(x.maker,60),country:txt(x.country,60),remarks:txt(x.remarks,300)
 });
-async function checkFolder(firestore,companyId,folderId){
- if(!folderId)return;
+const sigOf=folder=>Array.isArray(folder?.columns)&&folder.columns.length?folder.columns.join('\u0001'):'std';
+// Returns the folder (null for the default list) after checking it belongs to the company.
+async function folderOf(firestore,companyId,folderId){
+ if(!folderId)return null;
  const f=await firestore.collection('shadefolders').doc(folderId).get();
- if(!f.exists||f.data().companyId!==String(companyId))throw new HttpError(400,'Unknown list');
+ if(!f.exists||f.data().companyId!==String(companyId)||f.data().isDefault)throw new HttpError(400,'Unknown list');
+ return f.data();
 }
+const cleanCells=(x,folder)=>{
+ const n=folder.columns.length;
+ must(Array.isArray(x.cells)&&x.cells.length<=n,'Invalid row');
+ const cells=Array.from({length:n},(_,i)=>String(x.cells[i]??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').slice(0,2000));
+ must(cells.some(c=>c.trim()),'Fill at least one column');
+ const p=Number.isInteger(folder.prod)&&folder.prod>=0?cells[folder.prod]:'';
+ return {cells,productName:txt(p,160)};
+};
 export async function GET(req){
  try{
   await authorize(req,'products.read');
-  const snap=await db().collection('shadecards').limit(5000).get();
+  const companyId=new URL(req.url).searchParams.get('companyId');
+  const col=db().collection('shadecards');
+  const snap=await (companyId?col.where('companyId','==',String(companyId)):col).limit(8000).get();
   return json({items:snap.docs.map(d=>({id:d.id,...d.data()}))});
  }catch(e){return handle(e)}
 }
@@ -30,26 +44,29 @@ export async function POST(req){
   const x=await body(req);const firestore=db();
   if(x.copyOf){
    const src=await firestore.collection('shadecards').doc(String(x.copyOf)).get();if(!src.exists)throw new HttpError(404,'Cylinder not found');
-   const s=src.data();const folderId=txt(x.folderId,128);await checkFolder(firestore,s.companyId,folderId);
+   const s=src.data();const folderId=txt(x.folderId,128);
+   const [from,to]=await Promise.all([folderOf(firestore,s.companyId,s.folderId||''),folderOf(firestore,s.companyId,folderId)]);
+   if(sigOf(from)!==sigOf(to))throw new HttpError(400,'That list has different columns. Choose a list with the same columns.');
    const ref=firestore.collection('shadecards').doc();
    await firestore.runTransaction(async tx=>{
     const existing=await tx.get(firestore.collection('shadecards').where('companyId','==',s.companyId));
     const serial=existing.docs.reduce((m,d)=>Math.max(m,Number(d.data().serial)||0),0)+1;
-    const {updatedAt:_a,updatedBy:_b,...rest}=s;
+    const {updatedAt:_a,updatedBy:_b,imported:_i,srcRow:_r,...rest}=s;
     tx.create(ref,{...rest,folderId,serial,filesFrom:s.filesFrom||src.id,createdAt:now(),createdBy:user.uid});
     tx.create(firestore.collection('audit').doc(),{action:'copy',type:'shadecards',recordId:ref.id,from:src.id,by:user.uid,at:now()});
    });
    return json({id:ref.id},201);
   }
-  const data=clean(x);
-  must(data.productName,'Product name required');must(x.companyId,'Company required');
-  await checkFolder(firestore,x.companyId,data.folderId);
+  must(x.companyId,'Company required');
   if(!(await firestore.collection('companies').doc(String(x.companyId)).get()).exists)throw new HttpError(400,'Unknown company');
+  const folderId=txt(x.folderId,128);const folder=await folderOf(firestore,x.companyId,folderId);
+  const data=folder&&folder.columns?cleanCells(x,folder):clean(x);
+  if(!folder||!folder.columns)must(data.productName,'Product name required');
   const ref=firestore.collection('shadecards').doc();
   await firestore.runTransaction(async tx=>{
    const existing=await tx.get(firestore.collection('shadecards').where('companyId','==',String(x.companyId)));
    const serial=existing.docs.reduce((m,d)=>Math.max(m,Number(d.data().serial)||0),0)+1;
-   tx.create(ref,{...data,companyId:String(x.companyId),serial,note:'',createdAt:now(),createdBy:user.uid});
+   tx.create(ref,{...data,folderId,companyId:String(x.companyId),serial,note:'',createdAt:now(),createdBy:user.uid});
    tx.create(firestore.collection('audit').doc(),{action:'create',type:'shadecards',recordId:ref.id,by:user.uid,at:now()});
   });
   return json({id:ref.id},201);
@@ -60,20 +77,21 @@ export async function PATCH(req){
   sameOrigin(req);const user=await authorize(req,'products.write');await limitMutation(user,'shadecards-update',120);
   const x=await body(req);must(x.id,'ID required');
   const firestore=db();const ref=firestore.collection('shadecards').doc(String(x.id));
+  const cur=await ref.get();if(!cur.exists)throw new HttpError(404,'Cylinder not found');const c=cur.data();
   let patch;
   if(x.action==='note'){
    const note=String(x.note??'').replace(/\r\n/g,'\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
    must(note.length<=3000,'A note can have at most 3000 characters');
    patch={note};
+  }else if(x.action==='move'){
+   const folderId=txt(x.folderId,128);
+   const [from,to]=await Promise.all([folderOf(firestore,c.companyId,c.folderId||''),folderOf(firestore,c.companyId,folderId)]);
+   if(sigOf(from)!==sigOf(to))throw new HttpError(400,'That list has different columns. Choose a list with the same columns.');
+   patch={folderId};
   }else{
-   if(x.action==='move'){
-    const cur=await firestore.collection('shadecards').doc(String(x.id)).get();if(!cur.exists)throw new HttpError(404,'Cylinder not found');
-    const folderId=txt(x.folderId,128);await checkFolder(firestore,cur.data().companyId,folderId);patch={folderId};
-   }else{
-    const data=clean(x);must(data.productName,'Product name required');
-    const cur=await firestore.collection('shadecards').doc(String(x.id)).get();if(!cur.exists)throw new HttpError(404,'Cylinder not found');
-    await checkFolder(firestore,cur.data().companyId,data.folderId);patch=data;
-   }
+   const folder=await folderOf(firestore,c.companyId,c.folderId||'');
+   if(folder&&folder.columns)patch=cleanCells(x,folder);
+   else{patch=clean(x);must(patch.productName,'Product name required')}
   }
   await firestore.runTransaction(async tx=>{
    const snap=await tx.get(ref);if(!snap.exists)throw new HttpError(404,'Cylinder not found');
