@@ -56,7 +56,9 @@ const sanitize=(type,x)=>{
   const fields=['cheque','ait','reject','cylinder'];const values={};
   for(const f of fields)values[f+'Paisa']=parseTaka(x[f]||0);
   must(Object.values(values).some(n=>n>0),'At least one amount required');
-  return {...values,companyId:txt(x.companyId,128),date:x.date,reference:txt(x.reference,120),note:txt(x.note,500)};
+  // Which bills this cheque settled (for the payment statement). Only ids/numbers/amounts are kept.
+  const allocations=(Array.isArray(x.allocations)?x.allocations:[]).slice(0,300).map(l=>({billId:txt(l.billId,128),billNo:txt(l.billNo,40),paidPaisa:parseTaka(l.paid||0)})).filter(l=>l.billId&&l.paidPaisa>0);
+  return {...values,companyId:txt(x.companyId,128),date:x.date,reference:txt(x.reference,120),note:txt(x.note,500),...(allocations.length?{allocations}:{})};
  }
  if(type==='cylinders'){
   must(txt(x.companyId,128),'Company required');must(safeDate(x.date),'Cylinder bill date required');

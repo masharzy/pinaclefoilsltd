@@ -299,3 +299,11 @@
 .portal-shell .sc-intro{margin:0 0 10px;padding:8px 12px;background:#f6faf8;border:1px solid #d9e3de;border-radius:8px;font-size:12px;color:#000;white-space:pre-wrap}
 .portal-shell .sc-table td.sc-cell{white-space:normal;max-width:340px;min-width:84px;vertical-align:top}
 .portal-shell .sc-table td.sc-prod{min-width:150px}
+
+.pay-step-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:6px}
+.pay-search{min-width:260px;padding:8px 10px;border:1px solid #9fb8b0;border-radius:8px;color:#000;font-size:13px}
+.pay-ok{font-weight:700;color:#0f766e;margin:4px 0 8px}
+.portal-shell .sc-arrows{display:flex;justify-content:flex-end;gap:6px;margin:0 0 6px}
+.portal-shell .sc-arrows button{width:30px;height:24px;padding:0;border:1px solid #9fb8b0;border-radius:6px;background:#fff;color:#0f766e;font-size:11px;cursor:pointer;line-height:1}
+.portal-shell .sc-arrows button:hover{background:#eaf6f2}
+.portal-shell .sc-scroll{scrollbar-width:none}.portal-shell .sc-scroll::-webkit-scrollbar{display:none}

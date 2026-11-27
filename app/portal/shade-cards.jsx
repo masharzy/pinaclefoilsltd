@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {api} from '@/lib/firebase-client';
 import {compressForUpload,formatBytes} from '@/lib/compress-upload';
 // Cylinder & Shade Card register: one table per company, like the Cylinder List workbooks.
@@ -103,6 +103,9 @@ function CylinderForm({companyName,initial,onSave,onClose}){
  </div>;
 }
 
+const NAME_RX=/\b(pharma\w*|limited|ltd\.?|plc|lab|nuvista|acme|ibn|sk\+?f|renata|reneta|orion|opso\w*|navana|incepta|beximco|jmi|general|pacific|popular|radiant|bio)\b/i;
+const INFO_RX=/date|update|price|return|pending|approved|inspection|product|register|shade|yet|site|referance|reference|dear|this is|earlier|export|govt|local/i;
+const isTitleLine=l=>{const t=String(l||'').trim();if(!t)return true;if(/cyl+inder\s*list/i.test(t))return true;return t.split(/\s+/).length<=7&&NAME_RX.test(t)&&!INFO_RX.test(t)};
 export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,IconAction,success,fail}){
  const sorted=useMemo(()=>[...companies].filter(c=>c.active!==false).sort((a,b)=>nick(a).localeCompare(nick(b),undefined,{sensitivity:'base'})),[companies]);
  const [companyId,setCompanyId]=useState(''),[rows,setRows]=useState(null),[docs,setDocs]=useState([]),[sel,setSel]=useState(''),[folderList,setFolderList]=useState([]),[query,setQuery]=useState(''),[picked,setPicked]=useState(false);
@@ -114,7 +117,11 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
  const company=sorted.find(c=>c.id===companyId);
  const def=folderList.find(f=>f.isDefault);
  const folders=useMemo(()=>folderList.filter(f=>!f.isDefault).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))),[folderList]);
- const tabs=useMemo(()=>[...(def?.hidden?[]:[{id:'',name:def?.name||'All Years',sig:'std',isDefault:true}]),...folders.map(f=>({id:f.id,name:f.name,sig:sigOf(f),folder:f}))],[def,folders]);
+ // No built-in "All Years" list any more: only the lists the user made. Old rows that belong to no list (if any) get an "Unlisted" tab so none is lost.
+ const orphans=(rows||[]).some(r=>!r.folderId);
+ const tabs=useMemo(()=>[...folders.map(f=>({id:f.id,name:f.name,sig:sigOf(f),folder:f})),...(orphans?[{id:'',name:def?.name||'Unlisted',sig:'std',isDefault:true}]:[])],[def,folders,orphans]);
+ const scrollRef=useRef(null);
+ const scrollTo=end=>{const el=scrollRef.current;if(el)el.scrollTo({left:end?el.scrollWidth:0,behavior:'smooth'})};
  const folderIds=new Set(folders.map(f=>f.id));
  const countIn=id=>(rows||[]).filter(r=>(r.folderId||'')===id).length;
  useEffect(()=>{
@@ -124,6 +131,8 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   if(!tabs.some(t=>t.id===sel))setSel(tabs[0].id);
  },[tabs,sel,rows,picked]);
  const tab=tabs.find(t=>t.id===sel),cur=tab?.folder||null,custom=!!cur?.columns?.length;
+ // The workbook's heading lines (company name, "Cylinder List") are not shown; lines that carry real information (dates, letters, remarks) stay.
+ const noteLines=(cur?.intro||[]).filter(l=>!isTitleLine(l));
  // Latest posting first.
  const shown=useMemo(()=>(rows||[]).filter(r=>(r.folderId||'')===sel).filter(r=>!query.trim()||(r.cells?r.cells.join(' '):[r.productName,r.code,r.bco,r.remakeBco,r.dar,r.maker,r.country,r.remarks].join(' ')).toLowerCase().includes(query.trim().toLowerCase()))
   .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))||(Number(b.serial)||0)-(Number(a.serial)||0)),[rows,sel,query]);
@@ -185,11 +194,11 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   <div className="sc-years">
    {tabs.map(t=><button key={t.id||'default'} type="button" className={'sc-chip'+(sel===t.id?' on':'')} onClick={()=>setSel(t.id)}>{t.name} <small>{countIn(t.id)}</small></button>)}
    {canWrite&&<button type="button" className="sc-chip sc-plus" title="Create a new list" aria-label="Create a new list" onClick={()=>setNameDlg({mode:'new'})}>+</button>}
-   {canWrite&&tab&&<><button type="button" className="sc-link" onClick={()=>setNameDlg({mode:'rename',id:tab.isDefault?'default_'+companyId:tab.id,name:tab.name})}>Rename</button><button type="button" className="sc-link danger" onClick={()=>removeFolder(tab)}>Delete list</button></>}
+   {canWrite&&tab&&!tab.isDefault&&<><button type="button" className="sc-link" onClick={()=>setNameDlg({mode:'rename',id:tab.isDefault?'default_'+companyId:tab.id,name:tab.name})}>Rename</button><button type="button" className="sc-link danger" onClick={()=>removeFolder(tab)}>Delete list</button></>}
    <span className="sc-count">{tab?tab.name+': '+shown.length+(query.trim()?' shown':''):'No list'}</span>
   </div>
-  {cur?.intro?.length>0&&<div className="sc-intro">{cur.intro.map((l,i)=><div key={i}>{l}</div>)}</div>}
-  {rows===null?<p className="small-note">Loading…</p>:!tab?<p className="small-note">No list yet. Create one with the + button.</p>:<div className="table-scroll"><table className="data-table sc-table"><thead><tr>{(custom?cur.columns:COLS).map((c,i)=><th key={i}>{c}</th>)}<th>Shade Card</th><th>Actions</th></tr></thead><tbody>
+  {noteLines.length>0&&<div className="sc-intro">{noteLines.map((l,i)=><div key={i}>{l}</div>)}</div>}
+  {rows===null?<p className="small-note">Loading…</p>:!tab?<p className="small-note">No list yet. Create one with the + button.</p>:<><div className="sc-arrows"><button type="button" aria-label="Scroll to the first column" title="Scroll left" onClick={()=>scrollTo(false)}>◀</button><button type="button" aria-label="Scroll to the Actions column" title="Scroll right, to Actions" onClick={()=>scrollTo(true)}>▶</button></div><div className="table-scroll sc-scroll" ref={scrollRef}><table className="data-table sc-table"><thead><tr>{(custom?cur.columns:COLS).map((c,i)=><th key={i}>{c}</th>)}<th>Shade Card</th><th>Actions</th></tr></thead><tbody>
    {shown.length===0&&<tr><td colSpan={colCount} className="empty-cell">{(rows||[]).some(r=>(r.folderId||'')===sel)?'No cylinders match this search.':'No cylinders in this list yet.'}</td></tr>}
    {shown.map(r=>custom?<tr key={r.id}>
     {cur.columns.map((c,i)=><td key={i} className={'sc-cell'+(i===cur.prod?' sc-prod':'')}>{i===(cur.prod>=0?cur.prod:0)?<><strong>{r.cells?.[i]}</strong> {noteBtn(r)}</>:r.cells?.[i]}</td>)}
@@ -199,7 +208,7 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
     <td><strong>{r.productName}</strong> {noteBtn(r)}</td>
     <td>{r.bco}</td><td>{r.remakeBco}</td><td>{day(r.remakeDate)}</td><td>{r.width&&r.width+' mm'}</td><td>{r.color}</td><td>{r.ups}</td><td>{r.dar}</td><td>{r.maker}</td><td>{r.country}</td><td>{day(r.approvedDate)}</td><td>{r.remarks}</td>
     {rowActions(r)}</tr>)}
-  </tbody></table></div>}
+  </tbody></table></div></>}
   {form&&(custom?<SheetRowForm companyName={nick(company)} listName={tab.name} columns={cur.columns} initial={form.id?form:null} onSave={save} onClose={()=>setForm(null)}/>:<CylinderForm companyName={nick(company)} initial={form} onSave={save} onClose={()=>setForm(null)}/>)}
   {nameDlg&&<NameDialog title={nameDlg.mode==='rename'?'Rename list':'New list'} initial={nameDlg.name||''} onSave={saveFolder} onClose={()=>setNameDlg(null)}/>}
   {moveRow&&<MoveDialog row={moveRow} tabs={tabs} fromSig={sigOf(tabs.find(t=>t.id===(moveRow.folderId||''))?.folder)} onDone={moveOrCopy} onClose={()=>setMoveRow(null)}/>}
