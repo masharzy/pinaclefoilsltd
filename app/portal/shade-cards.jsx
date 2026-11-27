@@ -4,8 +4,7 @@ import {api} from '@/lib/firebase-client';
 import {compressForUpload,formatBytes} from '@/lib/compress-upload';
 // Cylinder & Shade Card register: one table per company, like the Cylinder List workbooks.
 const day=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'';
-const yearOf=r=>String(r.date||r.approvedDate||'').slice(0,4)||'No date';
-const EMPTY={productName:'',code:'',bco:'',remakeBco:'',date:'',remakeDate:'',approvedDate:'',width:'',color:'',ups:'',dar:'',maker:'',country:'',remarks:''};
+const EMPTY={folderId:'',productName:'',code:'',bco:'',remakeBco:'',date:'',remakeDate:'',approvedDate:'',width:'',color:'',ups:'',dar:'',maker:'',country:'',remarks:''};
 const MAKERS=['Digital','Master Plate','Printo Pack','Bangla Shanghai','Bangla-Plate'];
 const COUNTRIES=['Local','Govt.','Export','Myanmar','Cambodia','Herbal','Agrovet'];
 const NoteIcon=()=><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4zM8 9h8M8 12h5"/></svg>;
@@ -36,7 +35,29 @@ function NoteDialog({row,canEdit,onSave,onClose}){
  </div>;
 }
 
-function CylinderForm({companyName,initial,onSave,onClose}){
+function NameDialog({title,initial='',onSave,onClose}){
+ const [v,setV]=useState(initial),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function submit(e){e.preventDefault();setBusy(true);setError('');try{await onSave(v.trim());onClose()}catch(err){setError(err.message||'Could not save.');setBusy(false)}}
+ return <div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}><div className="dialog" role="dialog" aria-modal="true" aria-label={title} style={{maxWidth:420}}>
+  <div className="dialog-header"><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Close" disabled={busy}>✕</button></div>
+  <form onSubmit={submit}><div className="dialog-body"><div className="field"><label>NAME</label><input autoFocus required maxLength={60} value={v} onChange={e=>setV(e.target.value)} placeholder="e.g. Destroy File, 2027, Old cylinders"/></div>{error&&<p className="error-message" role="alert">{error}</p>}</div>
+  <div className="dialog-footer"><button type="button" className="secondary-action" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="primary-action" disabled={busy||!v.trim()}>{busy?'Saving…':'Save'}</button></div></form>
+ </div></div>;
+}
+function MoveDialog({row,folders,onDone,onClose}){
+ const options=[{id:'',name:'All Years'},...folders].filter(f=>f.id!==(row.folderId||''));
+ const [dest,setDest]=useState(options[0]?.id??''),[mode,setMode]=useState('move'),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function submit(e){e.preventDefault();setBusy(true);setError('');try{await onDone(mode,dest);onClose()}catch(err){setError(err.message||'Could not save.');setBusy(false)}}
+ return <div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}><div className="dialog" role="dialog" aria-modal="true" aria-label="Move or copy" style={{maxWidth:440}}>
+  <div className="dialog-header"><h2>Move or copy · {row.productName}</h2><button type="button" onClick={onClose} aria-label="Close" disabled={busy}>✕</button></div>
+  <form onSubmit={submit}><div className="dialog-body">
+   <div className="field"><label>TO LIST</label><select value={dest} onChange={e=>setDest(e.target.value)}>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></div>
+   <div className="sc-mode"><label><input type="radio" name="mode" checked={mode==='move'} onChange={()=>setMode('move')}/> Move <small>(leaves this list)</small></label><label><input type="radio" name="mode" checked={mode==='copy'} onChange={()=>setMode('copy')}/> Copy <small>(stays here too)</small></label></div>
+   {error&&<p className="error-message" role="alert">{error}</p>}
+  </div><div className="dialog-footer"><button type="button" className="secondary-action" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="primary-action" disabled={busy||!options.length}>{busy?'Saving…':mode==='move'?'Move':'Copy'}</button></div></form>
+ </div></div>;
+}
+function CylinderForm({companyName,initial,folders,onSave,onClose}){
  const [f,setF]=useState({...EMPTY,...initial}),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const set=k=>e=>setF(v=>({...v,[k]:e.target.value}));
  async function submit(e){e.preventDefault();setBusy(true);setError('');try{await onSave(f,file);onClose()}catch(err){setError(err.message||'Could not save.');setBusy(false)}}
@@ -47,6 +68,7 @@ function CylinderForm({companyName,initial,onSave,onClose}){
    <form onSubmit={submit}>
     <div className="dialog-body"><div className="form-grid">
      {input('productName','PRODUCT NAME',{required:true,maxLength:160,autoFocus:true})}{input('date','DATE',{type:'date'})}
+     <div className="field"><label>LIST</label><select value={f.folderId||''} onChange={set('folderId')}><option value="">All Years</option>{folders.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
      {input('code','CODE',{maxLength:60})}{input('bco','BCO NO.',{maxLength:60})}
      {input('remakeBco','REMAKE BCO',{maxLength:60})}{input('remakeDate','REMAKE DATE',{type:'date'})}
      {input('width','WIDTH (MM)',{inputMode:'decimal',maxLength:20})}
@@ -65,16 +87,22 @@ function CylinderForm({companyName,initial,onSave,onClose}){
 
 export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,IconAction,success,fail}){
  const sorted=useMemo(()=>[...companies].filter(c=>c.active!==false).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'})),[companies]);
- const [companyId,setCompanyId]=useState(''),[rows,setRows]=useState(null),[docs,setDocs]=useState([]),[year,setYear]=useState('All'),[query,setQuery]=useState('');
+ const [companyId,setCompanyId]=useState(''),[rows,setRows]=useState(null),[docs,setDocs]=useState([]),[folderId,setFolderId]=useState(''),[folderList,setFolderList]=useState([]),[nameDlg,setNameDlg]=useState(null),[moveRow,setMoveRow]=useState(null),[query,setQuery]=useState('');
  const [form,setForm]=useState(null),[note,setNote]=useState(null),[busyId,setBusyId]=useState('');
  useEffect(()=>{if(!companyId&&sorted.length)setCompanyId(sorted[0].id)},[sorted,companyId]);
- const load=()=>Promise.all([api('/shadecards'),api('/documents?refType=shadecards')]).then(([a,b])=>{setRows(a.items||[]);setDocs(b.items||[])}).catch(e=>{setRows(r=>r||[]);fail(e.message||'Could not load cylinders.')});
+ const load=()=>Promise.all([api('/shadecards'),api('/documents?refType=shadecards'),api('/shadecards/folders')]).then(([a,b,c])=>{setRows(a.items||[]);setDocs(b.items||[]);setFolderList(c.items||[])}).catch(e=>{setRows(r=>r||[]);fail(e.message||'Could not load cylinders.')});
  useEffect(()=>{load()},[]);
  const company=sorted.find(c=>c.id===companyId);
- const mine=useMemo(()=>(rows||[]).filter(r=>r.companyId===companyId).sort((a,b)=>(Number(a.serial)||0)-(Number(b.serial)||0)),[rows,companyId]);
- const years=useMemo(()=>['All',...[...new Set(mine.map(yearOf))].sort((a,b)=>b.localeCompare(a))],[mine]);
- const shown=mine.filter(r=>(year==='All'||yearOf(r)===year)&&(!query.trim()||[r.productName,r.code,r.bco,r.remakeBco,r.dar,r.maker,r.country,r.remarks].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
- const filesOf=id=>docs.filter(d=>d.refId===id);
+ const folders=useMemo(()=>folderList.filter(f=>f.companyId===companyId).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt))),[folderList,companyId]);
+ const folderIds=new Set(folders.map(f=>f.id));
+ const inList=r=>folderIds.has(r.folderId)?r.folderId:'';
+ // Latest posting first.
+ const mine=useMemo(()=>(rows||[]).filter(r=>r.companyId===companyId).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))||(Number(b.serial)||0)-(Number(a.serial)||0)),[rows,companyId,folderList]);
+ const countIn=id=>mine.filter(r=>inList(r)===id).length;
+ const current=folders.find(f=>f.id===folderId);
+ useEffect(()=>{if(folderId&&!folders.some(f=>f.id===folderId))setFolderId('')},[folders,folderId]);
+ const shown=mine.filter(r=>inList(r)===folderId&&(!query.trim()||[r.productName,r.code,r.bco,r.remakeBco,r.dar,r.maker,r.country,r.remarks].join(' ').toLowerCase().includes(query.trim().toLowerCase())));
+ const filesOf=r=>docs.filter(d=>d.refId===(r.filesFrom||r.id));
  async function uploadFile(id,file){
   const packed=await compressForUpload(file);
   if(packed.file.size>4_000_000)throw new Error('File is still too large after compression ('+formatBytes(packed.after)+'). Max 4 MB.');
@@ -86,7 +114,7 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   let id=form.id,packed=null;
   if(id)await api('/shadecards',{method:'PATCH',body:JSON.stringify({...data,id,action:'update'})});
   else id=(await api('/shadecards',{method:'POST',body:JSON.stringify({...data,companyId})})).id;
-  if(file){try{packed=await uploadFile(id,file)}catch(e){await load();success('Cylinder saved.');fail('Shade card file was not uploaded: '+e.message);return}}
+  if(file){try{packed=await uploadFile(form.filesFrom||id,file)}catch(e){await load();success('Cylinder saved.');fail('Shade card file was not uploaded: '+e.message);return}}
   await load();success(packed?.compressed?'Saved. Shade card compressed '+formatBytes(packed.before)+' → '+formatBytes(packed.after)+'.':'Cylinder saved.');
  }
  async function saveNote(id,value){await api('/shadecards',{method:'PATCH',body:JSON.stringify({id,action:'note',note:value})});setRows(r=>r.map(x=>x.id===id?{...x,note:value.trim()}:x));success(value.trim()?'Note saved.':'Note removed.')}
@@ -94,7 +122,20 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   if(!confirm('Delete cylinder "'+r.productName+'"?\n\nIt moves to Settings → Recycle Bin, where you can restore it.'))return;
   try{await api('/shadecards?id='+encodeURIComponent(r.id),{method:'DELETE'});await load();success('Cylinder moved to the Recycle Bin.')}catch(e){fail(e.message||'Could not delete.')}
  }
- function pickFile(r){const i=document.createElement('input');i.type='file';i.accept='.pdf,.png,.jpg,.jpeg,.webp';i.onchange=async()=>{const f=i.files?.[0];if(!f)return;setBusyId(r.id);try{const p=await uploadFile(r.id,f);await load();success(p.compressed?'Shade card uploaded. Compressed '+formatBytes(p.before)+' → '+formatBytes(p.after)+'.':'Shade card uploaded.')}catch(e){fail(e.message)}finally{setBusyId('')}};i.click()}
+ function pickFile(r){const i=document.createElement('input');i.type='file';i.accept='.pdf,.png,.jpg,.jpeg,.webp';i.onchange=async()=>{const f=i.files?.[0];if(!f)return;setBusyId(r.id);try{const p=await uploadFile(r.filesFrom||r.id,f);await load();success(p.compressed?'Shade card uploaded. Compressed '+formatBytes(p.before)+' → '+formatBytes(p.after)+'.':'Shade card uploaded.')}catch(e){fail(e.message)}finally{setBusyId('')}};i.click()}
+ async function saveFolder(name){
+  if(nameDlg.mode==='rename'){await api('/shadecards/folders',{method:'PATCH',body:JSON.stringify({id:nameDlg.folder.id,name})});await load();success('List renamed.')}
+  else{const r=await api('/shadecards/folders',{method:'POST',body:JSON.stringify({companyId,name})});await load();setFolderId(r.id);success('List created.')}
+ }
+ async function removeFolder(f){
+  if(!confirm('Delete the list "'+f.name+'"?\n\nOnly an empty list can be deleted.'))return;
+  try{await api('/shadecards/folders?id='+encodeURIComponent(f.id),{method:'DELETE'});setFolderId('');await load();success('List deleted.')}catch(e){fail(e.message||'Could not delete the list.')}
+ }
+ async function moveOrCopy(mode,dest){
+  if(mode==='move')await api('/shadecards',{method:'PATCH',body:JSON.stringify({id:moveRow.id,action:'move',folderId:dest})});
+  else await api('/shadecards',{method:'POST',body:JSON.stringify({copyOf:moveRow.id,folderId:dest})});
+  await load();success(mode==='move'?'Moved.':'Copied.');
+ }
  function exportCsv(){
   const head=['Sl','Date','Code','Product Name','BCO No.','Remake BCO','Remake Date','Width','Color','Ups','DAR No.','Cylinder Maker','Country','Shade Card Approved','Remarks','Note'];
   const val=v=>'"'+String(v??'').replaceAll('"','""')+'"';
@@ -105,23 +146,31 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   <div className="toolbar search-row">
    <input placeholder="Search product, code, BCO, DAR…" value={query} onChange={e=>setQuery(e.target.value)}/>
    <div className="search-row-actions">
-    <select aria-label="Company" value={companyId} onChange={e=>{setCompanyId(e.target.value);setYear('All')}}>{sorted.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+    <select aria-label="Company" value={companyId} onChange={e=>{setCompanyId(e.target.value);setFolderId('')}}>{sorted.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
     <button type="button" className="secondary-action" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
-    {canWrite&&<button type="button" className="primary-action" disabled={!company} onClick={()=>setForm({})}>+ New Cylinder</button>}
+    {canWrite&&<button type="button" className="primary-action" disabled={!company} onClick={()=>setForm({folderId})}>+ New Cylinder</button>}
    </div>
   </div>
-  <div className="sc-years">{years.map(y=><button key={y} type="button" className={'sc-chip'+(year===y?' on':'')} onClick={()=>setYear(y)}>{y==='All'?'All years':y}</button>)}<span className="sc-count">Total: {mine.length} · Showing: {shown.length}</span></div>
+  <div className="sc-years">
+   <button type="button" className={'sc-chip'+(folderId===''?' on':'')} onClick={()=>setFolderId('')}>All Years <small>{countIn('')}</small></button>
+   {folders.map(f=><button key={f.id} type="button" className={'sc-chip'+(folderId===f.id?' on':'')} onClick={()=>setFolderId(f.id)}>{f.name} <small>{countIn(f.id)}</small></button>)}
+   {canWrite&&<button type="button" className="sc-chip sc-plus" title="Create a new list" aria-label="Create a new list" onClick={()=>setNameDlg({mode:'new'})}>+</button>}
+   {canWrite&&current&&<><button type="button" className="sc-link" onClick={()=>setNameDlg({mode:'rename',folder:current})}>Rename</button><button type="button" className="sc-link danger" onClick={()=>removeFolder(current)}>Delete list</button></>}
+   <span className="sc-count">{current?current.name:'All Years'}: {shown.length}{query.trim()?' shown':''}</span>
+  </div>
   {rows===null?<p className="small-note">Loading…</p>:<div className="table-scroll"><table className="data-table sc-table"><thead><tr>{COLS.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>
-   {shown.length===0&&<tr><td colSpan={COLS.length} className="empty-cell">{mine.length?'No cylinders match this filter.':'No cylinders posted for this company yet.'}</td></tr>}
-   {shown.map(r=>{const files=filesOf(r.id),latest=files[0];return <tr key={r.id}>
+   {shown.length===0&&<tr><td colSpan={COLS.length} className="empty-cell">{mine.length?'No cylinders match this search.':'No cylinders in this list yet.'}</td></tr>}
+   {shown.map(r=>{const files=filesOf(r),latest=files[0];return <tr key={r.id}>
     <td>{r.serial}</td><td>{day(r.date)}</td><td>{r.code}</td>
     <td><strong>{r.productName}</strong> <button type="button" className={'ly-note'+(r.note?' has':'')} title={r.note?'Open note':'Add note'} aria-label={'Note for '+r.productName} onClick={()=>setNote(r)}><NoteIcon/></button></td>
     <td>{r.bco}</td><td>{r.remakeBco}</td><td>{day(r.remakeDate)}</td><td>{r.width&&r.width+' mm'}</td><td>{r.color}</td><td>{r.ups}</td><td>{r.dar}</td><td>{r.maker}</td><td>{r.country}</td><td>{day(r.approvedDate)}</td><td>{r.remarks}</td>
     <td><div className="icon-actions">{latest&&<IconAction kind="eye" label={'Preview shade card'+(files.length>1?' (latest of '+files.length+')':'')} onClick={()=>onPreview(latest)}/>}{canWrite&&<IconAction kind="upload" label={latest?'Upload another shade card':'Upload shade card'} disabled={busyId===r.id} onClick={()=>pickFile(r)}/>}{!latest&&!canWrite&&<span className="small-note">—</span>}</div></td>
-    <td><div className="icon-actions">{canWrite&&<IconAction kind="edit" label="Edit cylinder" onClick={()=>setForm(r)}/>}{canWrite&&<IconAction kind="trash" label="Delete cylinder" onClick={()=>remove(r)}/>}</div></td>
+    <td><div className="icon-actions">{canWrite&&<IconAction kind="copy" label="Move or copy to another list" onClick={()=>setMoveRow(r)}/>}{canWrite&&<IconAction kind="edit" label="Edit cylinder" onClick={()=>setForm(r)}/>}{canWrite&&<IconAction kind="trash" label="Delete cylinder" onClick={()=>remove(r)}/>}</div></td>
    </tr>})}
   </tbody></table></div>}
-  {form&&<CylinderForm companyName={company?.name||''} initial={form.id?form:null} onSave={save} onClose={()=>setForm(null)}/>}
+  {form&&<CylinderForm folders={folders} companyName={company?.name||''} initial={form} onSave={save} onClose={()=>setForm(null)}/>}
+  {nameDlg&&<NameDialog title={nameDlg.mode==='rename'?'Rename list':'New list'} initial={nameDlg.folder?.name||''} onSave={saveFolder} onClose={()=>setNameDlg(null)}/>}
+  {moveRow&&<MoveDialog row={moveRow} folders={folders} onDone={moveOrCopy} onClose={()=>setMoveRow(null)}/>}
   {note&&<NoteDialog row={note} canEdit={canWrite} onSave={saveNote} onClose={()=>setNote(null)}/>}
  </div>;
 }

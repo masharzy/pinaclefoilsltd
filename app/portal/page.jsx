@@ -19,6 +19,7 @@ import BillEntry from './bill-entry';
 import {OutstandingSummary,CompanySheet} from './outstanding';
 import LedgerYear from './ledger-year';
 import ShadeCards from './shade-cards';
+import PaymentDialog from './ledger-payment';
 import {printLayout,layoutPdf,layoutDocumentHtml} from '@/lib/layout-print.js';
 import {layoutValues,layoutRows} from '@/lib/layout-data.mjs';
 import StaffManagement from './staff-management';
@@ -27,9 +28,9 @@ import './portal-theme.css';
 const SETTINGS_TABS=[['Settings','General','settings.manage'],['Staff & Access','Staff & Access','staff.manage'],['Backups','Backups','backups.manage'],['Layout Editor','Layout Editor','settings.manage'],['Recycle Bin','Recycle Bin','settings.manage']];
 const SETTINGS_SCREENS=SETTINGS_TABS.map(t=>t[0]);
 const NAV=[
- ['Overview','dashboard.read','chart'],['Bills','bills.read','file'],['Challans','challans.read','file'],
+ ['Overview','dashboard.read','chart'],['Bills','bills.read','file'],['Challans','challans.read','file'],['Cylinder & Shade Card','products.read','layers'],
  ['Bill Entry','billentry.read','file'],['Outstanding','outstanding.read','chart'],['Company Ledger','ledger.read','chart'],
- ['Payments & AIT','payments.read','chart'],['Companies','companies.read','box'],['Products','products.read','layers'],['Cylinder & Shade Card','products.read','layers'],
+['Companies','companies.read','box'],['Products','products.read','layers'],
  ['Documents','documents.read','file'],['Settings','settings.manage','lock']
 ];
 const NI={Overview:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',Bills:'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6',Challans:'M1 4h14v12H1zM15 8h4l4 4v4h-8M5 19a2 2 0 1 0 0-.01M18 19a2 2 0 1 0 0-.01','Layout Editor':'M3 3h18v18H3zM3 9h18M9 21V9','Bill Entry':'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5zM8 7h8M8 11h6',Outstanding:'M3 3v18h18M7 15l4-4 3 3 5-6','Company Ledger':'M4 4h16v16H4zM4 9h16M9 4v16','Payments & AIT':'M2 6h20v12H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',Companies:'M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3M2 21h20',Products:'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',Documents:'M14 2H6v20h12V6zM14 2v4h4','Staff & Access':'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',Backups:'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8',Settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
@@ -37,7 +38,7 @@ const NI={Overview:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',Bills:'M
 NI['Cylinder & Shade Card']=NI.Products;
 const Svg=({d,size=16,sw=2})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={NI[d]||d}/></svg>;
 const IconAction=({kind,label,onClick,disabled=false,count})=><button type="button" className={'icon-action ia-'+kind} title={label} aria-label={label} disabled={disabled} onClick={onClick}><Svg d={kind} size={15} sw={2.2}/>{count>0&&<span className="ia-count">{count}</span>}</button>;
-const SEP={Overview:'WORKSPACE',Bills:'OPERATIONS',Challans:'OPERATIONS','Layout Editor':'OPERATIONS','Bill Entry':'ACCOUNTING',Outstanding:'ACCOUNTING','Company Ledger':'ACCOUNTING','Payments & AIT':'ACCOUNTING',Companies:'DIRECTORY',Products:'DIRECTORY','Cylinder & Shade Card':'DIRECTORY',Documents:'FILE MANAGEMENT','Staff & Access':'SYSTEM',Backups:'SYSTEM',Settings:'SYSTEM'};
+const SEP={Overview:'WORKSPACE',Bills:'OPERATIONS',Challans:'OPERATIONS','Layout Editor':'OPERATIONS','Bill Entry':'ACCOUNTING',Outstanding:'ACCOUNTING','Company Ledger':'ACCOUNTING','Payments & AIT':'ACCOUNTING',Companies:'DIRECTORY',Products:'DIRECTORY','Cylinder & Shade Card':'OPERATIONS',Documents:'FILE MANAGEMENT','Staff & Access':'SYSTEM',Backups:'SYSTEM',Settings:'SYSTEM'};
 const byName=list=>[...(list||[])].sort((a,b)=>String(a.name||'').trim().localeCompare(String(b.name||'').trim(),'en',{sensitivity:'base',numeric:true}));
 const byNickname=list=>[...(list||[])].sort((a,b)=>String(a.shortName||a.name||'').trim().localeCompare(String(b.shortName||b.name||'').trim(),'en',{sensitivity:'base',numeric:true}));
 const today=()=>new Date().toISOString().slice(0,10);const fmt=p=>'৳'+(Number(p||0)/100).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -746,7 +747,7 @@ export default function Portal(){
   </div>
   <OutstandingSummary items={report?.type==='outstanding'?report.items:[]} year={year} month={month} selected={selectedOutstanding} onSelect={id=>{setSelectedOutstanding(id);setTimeout(()=>document.querySelector('.outstanding-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),60)}}/>
   </div>}
- {screen==='Company Ledger'&&<div className="data-card"><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}</select></div>{report?.type==='companywise'&&<LedgerYear report={report} canNote={allowed('payments.write')||allowed('bills.write')} onSaveNote={saveBillNote}/>}</div>}
+ {screen==='Company Ledger'&&<div className="data-card"><div className="toolbar"><select value={year} onChange={e=>setYear(Number(e.target.value))}>{Array.from({length:8},(_,i)=>2024+i).map(y=><option key={y}>{y}</option>)}</select><select value={companyId} onChange={e=>setCompanyId(e.target.value)}><option value="">Select company</option>{byNickname(companies).map(c=><option key={c.id} value={c.id}>{c.shortName||c.name}</option>)}</select></div>{report?.type==='companywise'&&<LedgerYear report={report} canNote={allowed('payments.write')||allowed('bills.write')} onSaveNote={saveBillNote} onPayment={allowed('payments.write')?()=>setModal('ledgerPayment'):null}/>}</div>}
  {screen==='Documents'&&<div className="data-card"><Table columns={[{name:'NAME',key:'name'},{name:'TYPE',key:'category'},{name:'COMPANY',render:r=>cname(r.companyId)},{name:'SIZE',render:r=>(r.size/1024).toFixed(0)+' KB'},{name:'UPLOADED',render:r=>String(r.createdAt||'').slice(0,10)},{name:'ACTIONS',render:r=><div className="icon-actions"><IconAction kind="eye" label={'Preview '+r.name} onClick={()=>viewDocument(r)}/><IconAction kind="down" label={'Download '+r.name} onClick={()=>getDocument(r)}/>{allowed('documents.write')&&<IconAction kind="trash" label={'Delete '+r.name} onClick={()=>deleteDocument(r)}/>}</div>}]} rows={docs}/></div>}
  {screen==='Cylinder & Shade Card'&&allowed('products.read')&&<ShadeCards companies={companies} canWrite={allowed('products.write')} onPreview={viewDocument} IconAction={IconAction} success={success} fail={safe}/>}
  {screen==='Recycle Bin'&&canDelete&&<RecycleBin onRestored={()=>{['bills','challans','companies','documents'].forEach(k=>fetchSet(k));refreshOutstanding&&refreshOutstanding()}} success={success} fail={safe}/>}
@@ -770,6 +771,7 @@ export default function Portal(){
  {modal==='bills'||modal==='challans'?<BillForm kind={modal} companies={companies} products={products} challans={challans} editing={editing} onClose={()=>setModal('')} onDone={()=>{fetchSet(modal).catch(error=>safe(error.message));success(modal==='bills'?'Bill saved.':'Challan saved.')}}/>:null}
  {modal==='companies'?<CompanyForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('companies')} fail={safe}/>:null}
  {modal==='products'?<ProductForm editing={editing} onClose={()=>setModal('')} onDone={()=>fetchSet('products')} fail={safe}/>:null}
+ {modal==='ledgerPayment'&&companyId?<PaymentDialog companyId={companyId} companyName={companies.find(c=>c.id===companyId)?.name||''} onClose={()=>setModal('')} fail={safe} onDone={async(n)=>{await refreshOutstanding();success('Payment posted for '+n+' bill'+(n===1?'':'s')+'.')}}/>:null}
  {modal==='payments'?<PaymentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('payments')} fail={safe}/>:null}
  
  {modal==='documents'?<DocumentForm companies={companies} onClose={()=>setModal('')} onDone={()=>fetchSet('documents')} fail={safe}/>:null}
