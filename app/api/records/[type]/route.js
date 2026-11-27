@@ -211,6 +211,7 @@ export async function DELETE(req,{params}){
   if((await params).type==='challans')return await deleteChallan(req);
   if((await params).type==='cylinders')return await deleteCylinder(req);
   if((await params).type==='companies')return await deleteCompany(req);
+  if((await params).type==='products')return await deleteProduct(req);
   sameOrigin(req);const type=(await params).type;must(['companies','products'].includes(type),'Delete restricted');const user=await authorize(req,spec[type][1]);await limitMutation(user,'records-deactivate-'+type);const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   // Soft deactivation: financial history remains intact.
   await db().collection(type).doc(id).update({active:false,updatedAt:now()});
@@ -366,6 +367,24 @@ async function deleteCompany(req){
  if(used.length)throw new HttpError(409,'This company cannot be deleted because it has '+used.join(', ')+'. Delete or move those first.');
  await firestore.runTransaction(async tx=>{binInTransaction(tx,firestore,{type:'companies',id,data:snap.data(),label:'Company: '+(snap.data().name||id),user,at:now()});tx.delete(ref)});
  await firestore.collection('audit').add({action:'delete',type:'companies',recordId:id,name:snap.data().name||'',at:now(),by:user.uid,snapshot:JSON.stringify(snap.data())});
+ return json({ok:true});
+}
+
+// A product is only a saved name for quick picking; bills keep their own copy of the product text, so removing it changes no bill or ledger.
+// It goes to the Recycle Bin and can be restored.
+async function deleteProduct(req){
+ sameOrigin(req);
+ const user=await authorize(req);
+ if(!canDeleteBills(user))throw new HttpError(403,'Only the Owner or an Administrator can delete products.');
+ await limitMutation(user,'records-delete-products');
+ const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
+ const firestore=db();const ref=firestore.collection('products').doc(String(id));
+ await firestore.runTransaction(async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists)throw new HttpError(404,'Product not found');
+  binInTransaction(tx,firestore,{type:'products',id,data:snap.data(),label:'Product: '+(snap.data().name||id),user,at:now()});
+  tx.delete(ref);
+  tx.create(firestore.collection('audit').doc(),{action:'delete',type:'products',recordId:String(id),name:snap.data().name||'',at:now(),by:user.uid});
+ });
  return json({ok:true});
 }
 
