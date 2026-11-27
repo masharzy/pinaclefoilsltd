@@ -3,6 +3,7 @@ import {authorize,handle,json,body,sameOrigin,HttpError} from '@/lib/security';
 import {limitMutation} from '@/lib/rate-limit';
 import {binInTransaction} from '@/lib/recycle';
 import {txt,safeDate,now} from '@/lib/helpers';
+import {canDeleteBills} from '@/lib/permissions';
 import {convertRow} from '@/lib/shadecard-convert';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -121,7 +122,7 @@ export async function PATCH(req){
 // Delete moves the row to the Recycle Bin (Settings); the shade card file stays on Drive.
 export async function DELETE(req){
  try{
-  sameOrigin(req);const user=await authorize(req,'products.write');if(user.role==='factory')throw new HttpError(403,'Insufficient permission');await limitMutation(user,'shadecards-delete',60);
+  sameOrigin(req);const user=await authorize(req,'products.write');if(!canDeleteBills(user))throw new HttpError(403,'Only the Owner or an Administrator can delete.');await limitMutation(user,'shadecards-delete',60);
   const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   const firestore=db();const ref=firestore.collection('shadecards').doc(String(id));
   await firestore.runTransaction(async tx=>{

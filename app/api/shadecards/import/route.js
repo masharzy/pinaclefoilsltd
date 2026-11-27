@@ -19,7 +19,15 @@ export async function POST(req){
   sameOrigin(req);const user=await authorize(req);
   if(!canDeleteBills(user))throw new HttpError(403,'Only the Owner or an Administrator can import.');
   await limitMutation(user,'shadecards-import',60,3600000);
-  const x=await body(req);const key=String(x.key||'');
+  const x=await body(req);
+  if(x.fixHeaders){
+   // One-off: "Shade Card Apprv. Date" → "Shade Card Approved Date" in every list of every company.
+   const rx=/^shade\s*card\s*apprv\.?\s*date$/i;const fb=db();let n=0;
+   const snap=await fb.collection('shadefolders').limit(3000).get();
+   for(const d of snap.docs){const c=d.data().columns;if(!Array.isArray(c)||!c.some(h=>rx.test(String(h).trim())))continue;await d.ref.update({columns:c.map(h=>rx.test(String(h).trim())?'Shade Card Approved Date':h)});n++}
+   return json({renamedLists:n});
+  }
+  const key=String(x.key||'');
   const load=IMPORTS[key];if(!load)throw new HttpError(400,'Unknown import');
   const data=(await load()).default;
   const firestore=db();

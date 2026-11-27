@@ -107,6 +107,7 @@ function CylinderForm({companyName,initial,onSave,onClose}){
 const NAME_RX=/\b(pharma\w*|limited|ltd\.?|plc|lab|nuvista|acme|ibn|sk\+?f|renata|reneta|orion|opso\w*|navana|incepta|beximco|jmi|general|pacific|popular|radiant|bio)\b/i;
 const INFO_RX=/date|update|price|return|pending|approved|inspection|product|register|shade|yet|site|referance|reference|dear|this is|earlier|export|govt|local/i;
 const isTitleLine=l=>{const t=String(l||'').trim();if(!t)return true;if(/cyl+inder\s*list/i.test(t))return true;return t.split(/\s+/).length<=7&&NAME_RX.test(t)&&!INFO_RX.test(t)};
+const TrashIcon=()=><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>;
 export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,IconAction,success,fail}){
  const sorted=useMemo(()=>[...companies].filter(c=>c.active!==false).sort((a,b)=>nick(a).localeCompare(nick(b),undefined,{sensitivity:'base'})),[companies]);
  const [companyId,setCompanyId]=useState(''),[rows,setRows]=useState(null),[docs,setDocs]=useState([]),[sel,setSel]=useState(''),[folderList,setFolderList]=useState([]),[query,setQuery]=useState(''),[picked,setPicked]=useState(false);
@@ -179,9 +180,11 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(l=>l.map(val).join(',')).join('\n')],{type:'text/csv'}));a.download=nick(company)+' - '+(tab?.name||'cylinders')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  }
  const noteBtn=r=><button type="button" className={'ly-note'+(r.note?' has':'')} title={r.note?'Open note':'Add note'} aria-label={'Note for '+(r.productName||'row')} onClick={()=>setNote(r)}><NoteIcon/></button>;
+ // Delete sits next to the note icon in the Product Name cell and is for the Owner / Administrator only.
+ const delBtn=r=>canDelete?<button type="button" className="ly-note sc-del" title="Delete (Owner / Admin)" aria-label={'Delete '+(r.productName||'row')} onClick={()=>remove(r)}><TrashIcon/></button>:null;
  const rowActions=r=>{const files=filesOf(r),latest=files[0];return <>
   <td><div className="icon-actions">{latest&&<IconAction kind="eye" label={'Preview shade card'+(files.length>1?' (latest of '+files.length+')':'')} onClick={()=>onPreview(latest)}/>}{canWrite&&<IconAction kind="upload" label={(latest?'Upload another shade card':'Upload shade card')+(r.shadePath?' · file: '+baseName(r.shadePath):'')} disabled={busyId===r.id} onClick={()=>pickFile(r)}/>}</div></td>
-  <td><div className="icon-actions">{canWrite&&<IconAction kind="copy" label="Move or copy to another list" onClick={()=>setMoveRow(r)}/>}{canWrite&&<IconAction kind="edit" label="Edit" onClick={()=>setForm(r)}/>}{canWrite&&<IconAction kind="trash" label="Delete" onClick={()=>remove(r)}/>}</div></td></>};
+  <td><div className="icon-actions">{canWrite&&<IconAction kind="copy" label="Move or copy to another list" onClick={()=>setMoveRow(r)}/>}{canWrite&&<IconAction kind="edit" label="Edit" onClick={()=>setForm(r)}/>}</div></td></>};
  const colCount=(custom?cur.columns.length:COLS.length)+2;
  return <div className="data-card">
   <div className="toolbar search-row">
@@ -202,11 +205,11 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
   {rows===null?<p className="small-note">Loading…</p>:!tab?<p className="small-note">No list yet. Create one with the + button.</p>:<><div className="sc-arrows"><button type="button" aria-label="Scroll to the first column" title="Scroll left" onClick={()=>scrollTo(false)}>◀</button><button type="button" aria-label="Scroll to the Actions column" title="Scroll right, to Actions" onClick={()=>scrollTo(true)}>▶</button></div><div className="table-scroll sc-scroll" ref={scrollRef}><table className="data-table sc-table"><thead><tr>{(custom?cur.columns:COLS).map((c,i)=><th key={i}>{c}</th>)}<th>Shade Card</th><th>Actions</th></tr></thead><tbody>
    {shown.length===0&&<tr><td colSpan={colCount} className="empty-cell">{(rows||[]).some(r=>(r.folderId||'')===sel)?'No cylinders match this search.':'No cylinders in this list yet.'}</td></tr>}
    {shown.map(r=>custom?<tr key={r.id}>
-    {cur.columns.map((c,i)=><td key={i} className={'sc-cell'+(i===cur.prod?' sc-prod':'')}>{i===(cur.prod>=0?cur.prod:0)?<><strong>{r.cells?.[i]}</strong> {noteBtn(r)}</>:r.cells?.[i]}</td>)}
+    {cur.columns.map((c,i)=><td key={i} className={'sc-cell'+(i===cur.prod?' sc-prod':'')}>{i===(cur.prod>=0?cur.prod:0)?<><strong>{r.cells?.[i]}</strong> {noteBtn(r)}{delBtn(r)}</>:r.cells?.[i]}</td>)}
     {rowActions(r)}</tr>
    :<tr key={r.id}>
     <td>{r.serial}</td><td>{day(r.date)}</td><td>{r.code}</td>
-    <td><strong>{r.productName}</strong> {noteBtn(r)}</td>
+    <td><strong>{r.productName}</strong> {noteBtn(r)}{delBtn(r)}</td>
     <td>{r.bco}</td><td>{r.remakeBco}</td><td>{day(r.remakeDate)}</td><td>{r.width&&r.width+' mm'}</td><td>{r.color}</td><td>{r.ups}</td><td>{r.dar}</td><td>{r.maker}</td><td>{r.country}</td><td>{day(r.approvedDate)}</td><td>{r.remarks}</td>
     {rowActions(r)}</tr>)}
   </tbody></table></div></>}
