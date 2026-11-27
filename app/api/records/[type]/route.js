@@ -15,7 +15,7 @@ export const runtime='nodejs';
 const spec={bills:['bills.read','bills.write'],challans:['challans.read','challans.write'],companies:['companies.read','companies.write'],products:['products.read','products.write'],payments:['payments.read','payments.write'],cylinders:['payments.read','payments.write'],settings:['settings.manage','settings.manage']};
 const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
 // Factory accounts hold only `<type>.create`; every edit, status change and duplicate still needs `<type>.write`.
-const createAccess=type=>['bills','challans'].includes(type)?[type+'.create',spec[type][1]]:[spec[type][1]];
+const createAccess=type=>['bills','challans','companies','products'].includes(type)?[type+'.create',spec[type][1]]:[spec[type][1]];
 async function authorizeAny(req,permissions){
  const user=await authorize(req);
  if(!permissions.some(permission=>can(user,permission)))throw new HttpError(403,'Insufficient permission');
@@ -101,7 +101,7 @@ export async function GET(req,{params}){
  }catch(e){return handle(e)}
 }
 export async function POST(req,{params}){
- try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorizeAny(req,createAccess(type));await limitMutation(user,'records-create-'+type);const input=await body(req);if(input.duplicated===true&&!can(user,spec[type][1]))throw new HttpError(403,'Insufficient permission');if(['bills','challans'].includes(type))must(Array.isArray(input.items)&&input.items.length<=MAX_DOCUMENT_PRODUCTS,'Use at most '+MAX_DOCUMENT_PRODUCTS+' products per document.');const data=sanitize(type,input);
+ try{sameOrigin(req);const type=(await params).type;must(spec[type],'Invalid entity');const user=await authorizeAny(req,createAccess(type));await limitMutation(user,'records-create-'+type);const input=await body(req);if(input.duplicated===true&&!can(user,spec[type][1])&&!can(user,'bills.duplicate'))throw new HttpError(403,'Insufficient permission');if(['bills','challans'].includes(type))must(Array.isArray(input.items)&&input.items.length<=MAX_DOCUMENT_PRODUCTS,'Use at most '+MAX_DOCUMENT_PRODUCTS+' products per document.');const data=sanitize(type,input);
   if(data.companyId)await companyExists(data.companyId);
   if(type==='settings'){await db().collection(type).doc('main').set({...data,updatedAt:now(),updatedBy:user.uid},{merge:true});return json({ok:true})}
   const col=db().collection(type);const audit=db().collection('audit');let output;

@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import ScrollArrows from './scroll-arrows';
 // Company Ledger: the whole year of one company, month by month, laid out like the yearly tabs of the company workbook.
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const money=p=>p==null||p===''?'':(Number(p)/100).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -83,7 +84,7 @@ export default function LedgerYear({report,canNote=false,onSaveNote,onPayment=nu
    <div><h3>{report.company}</h3><span>Year {year} · Opening {year-1} balance {money(report.openingPaisa)}</span></div>
    <div className="os-sheet-tools">{onPayment&&<button type="button" className="primary-action pay-btn" onClick={onPayment}>Payment</button>}<button type="button" className="secondary-action" onClick={exportCsv}>Export CSV</button></div>
   </header>
-  <div className="table-scroll"><table className="data-table os-sheet-table ly-table">
+  <ScrollArrows/><div className="table-scroll sc-scroll"><table className="data-table os-sheet-table ly-table">
    <thead>
     <tr className="os-band">{bands.map((b,i)=><th key={i} colSpan={b.span}>{b.name}</th>)}</tr>
     <tr>{heads.map((h,j)=>{const k=COLS[j][2];return <th key={j} className={k==='n'?'num':k==='c'?'os-center':''}>{h}</th>})}</tr>

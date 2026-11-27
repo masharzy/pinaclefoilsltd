@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {convertRow,columnKeys,isoFromText} from '../lib/shadecard-convert.js';
+const sheet={columns:['S/ No','Date','Code','Product Name','BCO No.','Remake','Date','Width','Color','Ups','DAR No','Company','Country','Shade Card Approve Date','Remarks'],prod:3};
+const other={columns:['Sl','Product Name','BCO No.','Price','Date'],prod:1};
+const row={cells:['5','04.11.26','0652-V01','Urobac 100','M66399','','','206 mm','1','2','DAR 1','Master Plate','Local','17.11.26','New'],productName:'Urobac 100'};
+test('column keys give a second Date column the remake meaning',()=>{assert.deepEqual(columnKeys(sheet.columns).slice(0,8),['serial','date','code','productName','bco','remakeBco','remakeDate','width'])});
+test('sheet to standard list keeps every value',()=>{const {fields,note}=convertRow(row,sheet,null);assert.equal(fields.productName,'Urobac 100');assert.equal(fields.date,'2026-11-04');assert.equal(fields.approvedDate,'2026-11-17');assert.equal(fields.width,'206 mm');assert.equal(fields.dar,'DAR 1');assert.equal(note,'')});
+test('sheet to a different sheet matches by name and puts the rest in the note',()=>{const {fields,note}=convertRow(row,sheet,other);assert.deepEqual(fields.cells,['','Urobac 100','M66399','','04.11.26']);assert.match(note,/Code: 0652-V01/);assert.match(note,/Width: 206 mm/);assert.ok(!/Product Name/.test(note))});
+test('standard to sheet formats dates like the workbook',()=>{const std={productName:'Alphalok',code:'1339-V01',date:'2026-10-08',bco:'M65031',width:'242',approvedDate:'2026-11-09',remarks:'x'};const {fields,note}=convertRow(std,null,sheet);assert.equal(fields.cells[1],'08.10.26');assert.equal(fields.cells[3],'Alphalok');assert.equal(fields.cells[13],'09.11.26');assert.equal(note,'')});
+test('an unreadable date is kept in the note',()=>{const {fields,note}=convertRow({cells:['1','soon','','X'],productName:'X'},{columns:['Sl','Date','Code','Product Name'],prod:3},null);assert.equal(fields.date,'');assert.match(note,/Date: soon/)});
+test('dates parse',()=>{assert.equal(isoFromText('09.11.26'),'2026-11-09');assert.equal(isoFromText('9/1/2025'),'2025-01-09');assert.equal(isoFromText('abc'),'')});

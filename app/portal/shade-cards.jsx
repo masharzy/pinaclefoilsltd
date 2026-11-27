@@ -48,15 +48,16 @@ function NameDialog({title,initial='',onSave,onClose}){
  </div></div>;
 }
 function MoveDialog({row,tabs,fromSig,onDone,onClose}){
- const options=tabs.filter(t=>t.id!==(row.folderId||'')&&t.sig===fromSig);
+ const options=tabs.filter(t=>t.id!==(row.folderId||''));
  const [dest,setDest]=useState(options[0]?.id??''),[mode,setMode]=useState('move'),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function submit(e){e.preventDefault();setBusy(true);setError('');try{await onDone(mode,dest);onClose()}catch(err){setError(err.message||'Could not save.');setBusy(false)}}
  return <div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}><div className="dialog" role="dialog" aria-modal="true" aria-label="Move or copy" style={{maxWidth:440}}>
   <div className="dialog-header"><h2>Move or copy · {row.productName||'cylinder'}</h2><button type="button" onClick={onClose} aria-label="Close" disabled={busy}>✕</button></div>
   <form onSubmit={submit}><div className="dialog-body">
    {options.length?<><div className="field"><label>TO LIST</label><select value={dest} onChange={e=>setDest(e.target.value)}>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></div>
+   {options.find(o=>o.id===dest)?.sig!==fromSig&&<p className="small-note">This list has different columns. Values go to the column with the same name; anything without a matching column is saved in the row's note, so nothing is lost.</p>}
    <div className="sc-mode"><label><input type="radio" name="mode" checked={mode==='move'} onChange={()=>setMode('move')}/> Move <small>(leaves this list)</small></label><label><input type="radio" name="mode" checked={mode==='copy'} onChange={()=>setMode('copy')}/> Copy <small>(stays here too)</small></label></div></>
-   :<p className="small-note">No other list has the same columns as this one. Create a list with + to move or copy here.</p>}
+   :<p className="small-note">There is no other list yet. Create one with the + button first.</p>}
    {error&&<p className="error-message" role="alert">{error}</p>}
   </div><div className="dialog-footer"><button type="button" className="secondary-action" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="primary-action" disabled={busy||!options.length}>{busy?'Saving…':mode==='move'?'Move':'Copy'}</button></div></form>
  </div></div>;

@@ -11,7 +11,7 @@ const must=(v,m)=>{if(!v)throw new HttpError(400,m)};
 const isDefault=id=>String(id).startsWith('default_');
 const FOLDER_BIN_LIMIT=900_000;
 export async function GET(req){
- try{await authorize(req,'products.read');
+ try{{const u=await authorize(req,'products.read');if(u.role==='factory')throw new HttpError(403,'Insufficient permission')}
   const companyId=new URL(req.url).searchParams.get('companyId');
   const col=db().collection('shadefolders');
   const snap=await (companyId?col.where('companyId','==',String(companyId)):col).limit(3000).get();
@@ -19,7 +19,7 @@ export async function GET(req){
  }catch(e){return handle(e)}
 }
 export async function POST(req){
- try{sameOrigin(req);const user=await authorize(req,'products.write');await limitMutation(user,'shadefolders-create',40);
+ try{sameOrigin(req);const user=await authorize(req,'products.write');if(user.role==='factory')throw new HttpError(403,'Insufficient permission');await limitMutation(user,'shadefolders-create',40);
   const x=await body(req);const name=txt(x.name,60);must(name,'Name required');must(x.companyId,'Company required');
   const firestore=db();
   if(!(await firestore.collection('companies').doc(String(x.companyId)).get()).exists)throw new HttpError(400,'Unknown company');
@@ -30,7 +30,7 @@ export async function POST(req){
  }catch(e){return handle(e)}
 }
 export async function PATCH(req){
- try{sameOrigin(req);const user=await authorize(req,'products.write');await limitMutation(user,'shadefolders-rename',40);
+ try{sameOrigin(req);const user=await authorize(req,'products.write');if(user.role==='factory')throw new HttpError(403,'Insufficient permission');await limitMutation(user,'shadefolders-rename',40);
   const x=await body(req);const name=txt(x.name,60);must(x.id&&name,'Name required');
   const firestore=db();const ref=firestore.collection('shadefolders').doc(String(x.id));
   let companyId;
@@ -47,7 +47,7 @@ export async function PATCH(req){
 }
 // Deleting a list moves it, with every cylinder in it, to the Recycle Bin as one item. The built-in list can be deleted too (hidden).
 export async function DELETE(req){
- try{sameOrigin(req);const user=await authorize(req,'products.write');await limitMutation(user,'shadefolders-delete',40);
+ try{sameOrigin(req);const user=await authorize(req,'products.write');if(user.role==='factory')throw new HttpError(403,'Insufficient permission');await limitMutation(user,'shadefolders-delete',40);
   const id=new URL(req.url).searchParams.get('id');must(id,'ID required');
   const firestore=db();const ref=firestore.collection('shadefolders').doc(String(id));
   if(isDefault(id)){

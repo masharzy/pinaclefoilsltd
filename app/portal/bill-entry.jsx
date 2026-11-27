@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
+import ScrollArrows from './scroll-arrows';
 
 const kg=v=>v==null||v===''?'—':Number(v).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:3});
 const round=v=>Math.round(Number(v)*1000)/1000;
@@ -53,7 +54,7 @@ export default function BillEntry({rows,canEdit,fmt,onSaveDate,onSaveWastage}){
     <span className="be-hint">{invalid?'Wastage must be a number of 0 or more.':'Press Enter to go to the next bill. Grand total updates as you type.'}</span>
    </>}
   </div>}
-  <div className="table-scroll"><table className="data-table be-table"><thead><tr>
+  <ScrollArrows/><div className="table-scroll sc-scroll"><table className="data-table be-table"><thead><tr>
    {['BILL NO','BILL DATE','DATE OF CHALLAN','CHALLAN NO','PO NO','QUANTITY KG','RATE / KG','BILL AMOUNT','VAT','TOTAL AMOUNT','WASTAGE KG','GRAND TOTAL KG','PRODUCT NAME','COMPANY'].map((h,i)=><th key={h} className={i>=5&&i<=11?'num':''}>{h}</th>)}
   </tr></thead><tbody>
    {list.length?list.map((r,i)=>{
