@@ -3,10 +3,12 @@ import {useEffect,useMemo,useState} from 'react';
 import {api} from '@/lib/firebase-client';
 import {evalQty} from '@/lib/order-expr';
 import ScrollArrows from './scroll-arrows';
+import {dhakaYear,yearList} from './year-utils';
 // Order Status: purchase orders received from each company (kg), month by month, with the yearly Summary and company Rank (the Order Status workbook).
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const nick=c=>c?.shortName||c?.name||'';
-const fmt=n=>n===null||n===undefined||n===''?'':Number(n).toLocaleString('en-US',{maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(Number(n))?0:2});
+// Accounting format: thousands separators, two decimals, negatives in brackets, zero as a dash.
+const fmt=n=>{if(n===null||n===undefined||n==='')return '';const v=Number(n);if(!Number.isFinite(v))return '';const r=Math.round(v*100)/100;if(r===0)return '-';const s=Math.abs(r).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return r<0?'('+s+')':s};
 const dash=n=>Number(n)?fmt(n):<span className="os-zero">–</span>;
 const day=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'';
 const csvCell=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -58,7 +60,7 @@ function PoConfirm({companies,canAdd,canConfirm,canDelete,success,fail,onCount})
 const EMPTY={companyId:'',po:'',date:'',product:'',quantity:'',month:1};
 function OrderForm({initial,companies,month,onSaved,onClose,year}){
  const editing=!!initial.id;
- const [f,setF]=useState(()=>editing?{companyId:initial.companyId,po:initial.po||'',date:initial.date||'',product:initial.product||'',quantity:initial.expr||String(initial.qty??''),month:initial.month}:{...EMPTY,month});
+ const [f,setF]=useState(()=>editing?{companyId:initial.companyId,po:initial.po||'',date:initial.date||'',product:initial.product||'',quantity:initial.expr||String(initial.qty??''),month:initial.month}:{...EMPTY,month,companyId:initial.companyId||''});
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const total=evalQty(f.quantity);
  async function save(e){
@@ -83,8 +85,7 @@ function OrderForm({initial,companies,month,onSaved,onClose,year}){
  </div></div>;
 }
 export default function OrderStatus({companies=[],canWrite,canDelete,canViewOrders=true,canConfirm=false,IconAction,success,fail}){
- const thisYear=new Date().getFullYear();
- const [year,setYear]=useState(2026),[items,setItems]=useState(null),[yd,setYd]=useState(null),[tab,setTab]=useState(canViewOrders?0:-1),[poPending,setPoPending]=useState(null),[query,setQuery]=useState('');
+ const [year,setYear]=useState(dhakaYear()),[items,setItems]=useState(null),[yd,setYd]=useState(null),[tab,setTab]=useState(canViewOrders?0:-1),[poPending,setPoPending]=useState(null),[query,setQuery]=useState('');
  const [form,setForm]=useState(null),[editSell,setEditSell]=useState(null),[busy,setBusy]=useState(false);
  async function load(y=year){if(!canViewOrders){setItems([]);setYd({});return}try{const r=await api('/orders?year='+y);setItems(r.items||[]);setYd(r.year||{})}catch(e){setItems([]);fail(e.message||'Could not load orders.')}}
  useEffect(()=>{setItems(null);load(year)},[year]);
@@ -94,13 +95,14 @@ export default function OrderStatus({companies=[],canWrite,canDelete,canViewOrde
  const monthTotal=useMemo(()=>byMonth.map(l=>l.reduce((s,o)=>s+Number(o.qty||0),0)),[byMonth]);
  // Company × month matrix, total, share and rank.
  const matrix=useMemo(()=>{
-  const ids=[...new Set((items||[]).map(o=>o.companyId))];
+  // Every active company is listed (a new company appears here by itself), plus any company that has orders.
+  const ids=[...new Set([...companies.filter(c=>c.active!==false).map(c=>c.id),...(items||[]).map(o=>o.companyId)])];
   const rows=ids.map(id=>{const m=Array(12).fill(0);(items||[]).forEach(o=>{if(o.companyId===id&&o.month>=1&&o.month<=12)m[o.month-1]+=Number(o.qty||0)});return {id,name:nick(co.get(id))||'(removed company)',m,total:m.reduce((a,b)=>a+b,0)}})
    .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
   const grand=rows.reduce((s,r)=>s+r.total,0);
   rows.forEach(r=>{r.pct=grand?r.total/grand*100:0;r.rank=1+rows.filter(x=>x.total>r.total).length});
   return {rows,grand};
- },[items,co]);
+ },[items,co,companies]);
  const sell=(yd?.sell||Array(12).fill(null));
  const prevBal=(Number(yd?.prevOrder)||0)-(Number(yd?.prevSell)||0);
  // Balance to supply: (previous balance + this month's orders) − sell; shown up to the last month that has any figure.
@@ -109,9 +111,11 @@ export default function OrderStatus({companies=[],canWrite,canDelete,canViewOrde
  const blocks=useMemo(()=>{
   if(tab<=0)return [];const t=query.trim().toLowerCase();
   const by=new Map();byMonth[tab-1].forEach(o=>{if(!by.has(o.companyId))by.set(o.companyId,[]);by.get(o.companyId).push(o)});
+  // Every active company has its block (a new company shows up by itself); while searching, only matches are shown.
+  if(!t)companies.filter(c=>c.active!==false).forEach(c=>{if(!by.has(c.id))by.set(c.id,[])});
   return [...by.entries()].map(([id,list])=>({id,name:nick(co.get(id))||'(removed company)',list:list.filter(o=>!t||[o.po,o.product,nick(co.get(o.companyId)),fmt(o.qty)].some(v=>String(v||'').toLowerCase().includes(t))).sort((a,b)=>String(a.date||'~').localeCompare(String(b.date||'~'))||String(a.po).localeCompare(String(b.po),undefined,{numeric:true}))}))
-   .filter(b=>b.list.length).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
- },[tab,byMonth,query,co]);
+   .filter(b=>b.list.length||!t).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+ },[tab,byMonth,query,co,companies]);
  async function remove(o){
   if(!confirm('Delete this order?\n\n'+(o.po||'(no PO)')+' · '+(o.product||'')+' · '+fmt(o.qty)+' kg\n\nIt moves to Settings → Recycle Bin and can be restored.'))return;
   try{await api('/orders?id='+encodeURIComponent(o.id),{method:'DELETE'});await load();success('Moved to the Recycle Bin.')}catch(e){fail(e.message||'Could not delete.')}
@@ -128,7 +132,8 @@ export default function OrderStatus({companies=[],canWrite,canDelete,canViewOrde
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='order-status-'+year+'-'+(tab===0?'summary':MONTHS[tab-1].toLowerCase())+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  }
  const sortedCompanies=useMemo(()=>[...companies].filter(c=>c.active!==false).sort((a,b)=>nick(a).localeCompare(nick(b),undefined,{sensitivity:'base'})),[companies]);
- const years=[...new Set([thisYear-1,thisYear,thisYear+1,year])].sort();
+ const years=yearList(2025,year);
+ const autoPrev=!!yd?.prevAuto;
  return <div className="data-card">
   <div className="toolbar search-row">
    {tab===-1?<div className="os-title">PO Confirmation</div>:tab>0?<input placeholder="Search PO number, product or company…" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Search orders"/>:<div className="os-title">Order Status {year}</div>}
@@ -149,25 +154,26 @@ export default function OrderStatus({companies=[],canWrite,canDelete,canViewOrde
    <h3 className="os-h">Month-wise summary (kg)</h3>
    <ScrollArrows/>
    <div className="table-scroll sc-scroll"><table className="data-table os-sum"><thead><tr><th>Month</th><th className="num">Status {year-1}</th><th className="num">B.F</th>{MONTHS.map((m,i)=><th key={m} className="num"><button type="button" className="sc-link" onClick={()=>setTab(i+1)}>{m}</button></th>)}<th className="num">Total</th></tr></thead><tbody>
-    <tr><th>Order Qty</th><td className="num">{editSell?<input className="os-in" inputMode="decimal" value={editSell.prevOrder} onChange={e=>setEditSell({...editSell,prevOrder:e.target.value})} aria-label="Previous year order qty"/>:fmt(yd?.prevOrder)}</td><td className="num">{fmt(prevBal)}</td>{monthTotal.map((v,i)=><td key={i} className="num">{dash(v)}</td>)}<td className="num"><b>{fmt(orderTotal)}</b></td></tr>
-    <tr><th>Sell Qty</th><td className="num">{editSell?<input className="os-in" inputMode="decimal" value={editSell.prevSell} onChange={e=>setEditSell({...editSell,prevSell:e.target.value})} aria-label="Previous year sell qty"/>:fmt(yd?.prevSell)}</td><td className="num">-</td>{sell.map((v,i)=><td key={i} className="num">{editSell?<input className="os-in" inputMode="decimal" value={editSell.sell[i]} onChange={e=>setEditSell({...editSell,sell:editSell.sell.map((x,j)=>j===i?e.target.value:x)})} aria-label={'Sell qty '+MONTHS[i]}/>:(v===null||v===undefined?<span className="os-zero">–</span>:fmt(v))}</td>)}<td className="num"><b>{fmt(sellTotal)}</b></td></tr>
+    <tr><th>Order Qty</th><td className="num">{editSell&&!autoPrev?<input className="os-in" inputMode="decimal" value={editSell.prevOrder} onChange={e=>setEditSell({...editSell,prevOrder:e.target.value})} aria-label="Previous year order qty"/>:fmt(yd?.prevOrder)}</td><td className="num">{fmt(prevBal)}</td>{monthTotal.map((v,i)=><td key={i} className="num">{dash(v)}</td>)}<td className="num"><b>{fmt(orderTotal)}</b></td></tr>
+    <tr><th>Sell Qty</th><td className="num">{editSell&&!autoPrev?<input className="os-in" inputMode="decimal" value={editSell.prevSell} onChange={e=>setEditSell({...editSell,prevSell:e.target.value})} aria-label="Previous year sell qty"/>:fmt(yd?.prevSell)}</td><td className="num">-</td>{sell.map((v,i)=><td key={i} className="num">{editSell?<input className="os-in" inputMode="decimal" value={editSell.sell[i]} onChange={e=>setEditSell({...editSell,sell:editSell.sell.map((x,j)=>j===i?e.target.value:x)})} aria-label={'Sell qty '+MONTHS[i]}/>:(v===null||v===undefined?<span className="os-zero">–</span>:fmt(v))}</td>)}<td className="num"><b>{fmt(sellTotal)}</b></td></tr>
     <tr><th>Balance to supply</th><td className="num">{fmt(prevBal)}</td><td className="num"></td>{balances.map((v,i)=><td key={i} className={'num'+(v!==null&&v<0?' os-neg':'')}>{v===null?'':fmt(v)}</td>)}<td className="num"></td></tr>
    </tbody></table></div>
    {editSell&&<div className="os-save"><button type="button" className="secondary-action" disabled={busy} onClick={()=>setEditSell(null)}>Cancel</button><button type="submit" className="primary-action" disabled={busy}>{busy?'Saving…':'Save'}</button></div>}
    </form>
    <h3 className="os-h">Company-wise order quantity (kg)</h3>
-   {matrix.rows.length===0?<p className="small-note">No orders in {year} yet.</p>:<>
+   {matrix.rows.length===0?<p className="small-note">No companies yet.</p>:<>
    <ScrollArrows/>
    <div className="table-scroll sc-scroll"><table className="data-table os-sum os-co"><thead><tr><th>Sl</th><th>Company</th>{MONTHS.map((m,i)=><th key={m} className="num"><button type="button" className="sc-link" onClick={()=>setTab(i+1)}>{m.slice(0,3)}</button></th>)}<th className="num">Total</th><th className="num">%</th><th className="num">Rank</th></tr></thead><tbody>
-    {matrix.rows.map((r,i)=><tr key={r.id}><td>{i+1}</td><td><strong>{r.name}</strong></td>{r.m.map((v,j)=><td key={j} className="num">{dash(v)}</td>)}<td className="num"><b>{fmt(r.total)}</b></td><td className="num">{r.pct.toFixed(2)}%</td><td className="num"><span className={'os-rank'+(r.rank<=3?' top':'')}>{r.rank}</span></td></tr>)}
+    {matrix.rows.map((r,i)=><tr key={r.id}><td>{i+1}</td><td><strong>{r.name}</strong></td>{r.m.map((v,j)=><td key={j} className="num">{dash(v)}</td>)}<td className="num"><b>{fmt(r.total)}</b></td><td className="num">{r.pct.toFixed(2)}%</td><td className="num">{r.total>0&&<span className={'os-rank'+(r.rank<=3?' top':'')}>{r.rank}</span>}</td></tr>)}
     <tr className="os-total"><td></td><td>TOTAL</td>{monthTotal.map((v,i)=><td key={i} className="num">{dash(v)}</td>)}<td className="num">{fmt(matrix.grand)}</td><td className="num">100%</td><td></td></tr>
    </tbody></table></div></>}
   </>:<>
    {blocks.length===0?<p className="small-note">{query?'No order matches “'+query+'”.':'No orders in '+MONTHS[tab-1]+' '+year+(canWrite?' yet. Add one with + New Order.':' yet.')}</p>:blocks.map((b,bi)=><div key={b.id} className="os-block">
-    <div className="os-block-head"><span><b>{bi+1}. {b.name}</b></span><span>{b.list.length} order{b.list.length===1?'':'s'} · <b>{fmt(b.list.reduce((s,o)=>s+Number(o.qty||0),0))} kg</b></span></div>
+    <div className="os-block-head"><span><b>{bi+1}. {b.name}</b></span><span>{b.list.length} order{b.list.length===1?'':'s'} · <b>{fmt(b.list.reduce((s,o)=>s+Number(o.qty||0),0)).replace(/^-$/,'0.00')} kg</b></span></div>
     <div className="table-scroll"><table className="data-table"><thead><tr><th>Purchase Order Number</th><th>P. O. Date</th><th>Product Name</th><th className="num">Order Quantity</th>{(canWrite||canDelete)&&<th></th>}</tr></thead><tbody>
      {b.list.map(o=><tr key={o.id}><td>{o.po}</td><td>{day(o.date)||o.dateText||''}</td><td>{o.product}</td><td className="num">{fmt(o.qty)}{o.expr&&<small className="os-expr" title="Breakdown"> {o.expr}</small>}</td>
       {(canWrite||canDelete)&&<td><div className="icon-actions">{canWrite&&<IconAction kind="edit" label="Edit" onClick={()=>setForm(o)}/>}{canDelete&&<IconAction kind="trash" label="Delete" onClick={()=>remove(o)}/>}</div></td>}</tr>)}
+     {!query.trim()&&<tr className="os-blank" onClick={canWrite?()=>setForm({companyId:b.id}):undefined} title={canWrite?'Add an order for '+b.name:undefined}><td>&nbsp;</td><td></td><td></td><td></td>{(canWrite||canDelete)&&<td></td>}</tr>}
     </tbody></table></div></div>)}
    {blocks.length>0&&<div className="os-grand"><span>Grand Total {MONTHS[tab-1]} {year}{query?' (filtered)':''}</span><b>{fmt(blocks.reduce((s,b)=>s+b.list.reduce((a,o)=>a+Number(o.qty||0),0),0))} kg</b></div>}
   </>}

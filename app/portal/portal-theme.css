@@ -339,3 +339,4 @@
 .portal-shell .po-done{display:flex;flex-direction:column;align-items:center;gap:1px}.portal-shell .po-done span{color:#0f766e;font-weight:700}.portal-shell .po-done small{color:#4b5f58}
 .portal-shell .po-del{display:block;margin:4px auto 0;color:#b42318}
 .portal-shell .po-badge{margin-left:6px;background:#b42318;color:#fff;border-radius:999px;padding:0 6px}
+.portal-shell .os-blank td{height:30px}.portal-shell .os-blank{cursor:default}.portal-shell .os-block tr.os-blank:hover td{background:#eef7f4}

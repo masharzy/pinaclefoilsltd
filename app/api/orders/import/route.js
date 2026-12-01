@@ -28,12 +28,18 @@ export async function POST(req){
    snap.docs.forEach(d=>{w.delete(d.ref);n++});await w.close();
    return json({removed:n});
   }
-  if((await firestore.collection('orders').doc('imp-2026-0').get()).exists)throw new HttpError(409,'The 2026 orders were already imported.');
+  if(!x.replace&&(await firestore.collection('orders').doc('imp-2026-0').get()).exists)throw new HttpError(409,'The 2026 orders were already imported.');
+  if(x.replace){
+   // Re-import from a newer workbook: the earlier imported rows go, orders typed in by hand stay.
+   const old=await firestore.collection('orders').where('year','==',2026).where('imported','==',true).get();
+   const dw=firestore.bulkWriter();old.docs.forEach(d=>dw.delete(d.ref));await dw.close();
+  }
   const data=(await import('@/data/order-import/orders2026.json')).default;
   const w=firestore.bulkWriter();let errors=0;w.onWriteError(e=>{errors++;return false});
   const t0=Date.now();
   data.orders.forEach((o,i)=>{const {srcRow,dateText,...rest}=o;w.create(firestore.collection('orders').doc('imp-2026-'+i),{...rest,...(dateText?{dateText}:{}),srcRow,imported:true,createdAt:new Date(t0+i).toISOString(),createdBy:user.uid})});
   const y=await yref.get();
+  if(y.exists&&x.replace){const cur=Array.isArray(y.data().sell)?y.data().sell:[];w.set(yref,{sell:data.sell.map((v,i)=>cur[i]??v),updatedAt:now(),updatedBy:user.uid},{merge:true})}
   if(!y.exists)w.create(yref,{year:2026,prevOrder:data.prev.order,prevSell:data.prev.sell,sell:data.sell,imported:true,updatedAt:now(),updatedBy:user.uid});
   await w.close();
   if(errors)throw new HttpError(500,errors+' orders could not be written. Run the import again.');

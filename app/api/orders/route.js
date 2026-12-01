@@ -6,6 +6,8 @@ import {txt,safeDate,now} from '@/lib/helpers';
 import {canDeleteBills} from '@/lib/permissions';
 import {qtyFields} from '@/lib/order-expr';
 import {poKey} from '@/lib/poconfirm';
+const AUTO_FROM=2027;
+const dhakaYear=()=>Number(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric'}).format(new Date()));
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 // Order Status: purchase orders received from each company, month by month (the Order Status workbook).
@@ -26,10 +28,19 @@ async function clean(x,firestore){
 export async function GET(req){
  try{
   const user=await authorize(req,'bills.read');noFactory(user);
-  const year=Number(new URL(req.url).searchParams.get('year'))||new Date().getFullYear();
+  const year=Number(new URL(req.url).searchParams.get('year'))||dhakaYear();
   const firestore=db();
   const [snap,y]=await Promise.all([firestore.collection('orders').where('year','==',year).limit(8000).get(),firestore.collection('orderyears').doc(String(year)).get()]);
-  return json({items:snap.docs.map(d=>({id:d.id,...d.data()})),year:y.exists?y.data():{year,prevOrder:null,prevSell:null,sell:Array(12).fill(null)}});
+  const yd=y.exists?y.data():{year,prevOrder:null,prevSell:null,sell:Array(12).fill(null)};
+  if(year>=AUTO_FROM){
+   // From 2027 the "Status <previous year>" figures are the previous year's total orders and total sell, worked out here (not typed).
+   const [ps,py]=await Promise.all([firestore.collection('orders').where('year','==',year-1).select('qty').limit(8000).get(),firestore.collection('orderyears').doc(String(year-1)).get()]);
+   const r2=n=>Math.round(n*100)/100;
+   yd.prevOrder=r2(ps.docs.reduce((s,d)=>s+(Number(d.data().qty)||0),0));
+   yd.prevSell=r2((py.exists?py.data().sell||[]:[]).reduce((s,v)=>s+(Number(v)||0),0));
+   yd.prevAuto=true;
+  }
+  return json({items:snap.docs.map(d=>({id:d.id,...d.data()})),year:yd});
  }catch(e){return handle(e)}
 }
 export async function POST(req){
@@ -52,7 +63,8 @@ export async function PATCH(req){
    // Previous year's totals and the monthly Sell Qty of the Summary (typed in, as in the workbook).
    const year=Number(x.year);must(Number.isInteger(year)&&year>=2000&&year<=2100,'Choose a valid year');
    const sell=Array.isArray(x.sell)?x.sell.slice(0,12).map(num):Array(12).fill(null);while(sell.length<12)sell.push(null);
-   await firestore.collection('orderyears').doc(String(year)).set({year,prevOrder:num(x.prevOrder),prevSell:num(x.prevSell),sell,updatedAt:now(),updatedBy:user.uid},{merge:true});
+   const manual=year<AUTO_FROM?{prevOrder:num(x.prevOrder),prevSell:num(x.prevSell)}:{};
+   await firestore.collection('orderyears').doc(String(year)).set({year,...manual,sell,updatedAt:now(),updatedBy:user.uid},{merge:true});
    return json({ok:true});
   }
   must(x.id,'ID required');
