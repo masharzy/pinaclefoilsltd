@@ -29,7 +29,7 @@ function PoForm({companies,onSaved,onClose}){
 function PoConfirm({companies,canAdd,canConfirm,canDelete,success,fail,onCount}){
  const [rows,setRows]=useState(null),[show,setShow]=useState('pending'),[q,setQ]=useState(''),[add,setAdd]=useState(false),[busyId,setBusyId]=useState('');
  const co=useMemo(()=>new Map(companies.map(c=>[c.id,c])),[companies]);
- async function load(){try{const r=await api('/poconfirm');setRows(r.items||[]);onCount&&onCount((r.items||[]).filter(x=>!x.confirmedAt).length)}catch(e){setRows([]);fail(e.message||'Could not load.')}}
+ async function load(){try{const r=await api('/poconfirm');setRows((r.items||[]).slice().sort((x,y)=>String(y.createdAt||'').localeCompare(String(x.createdAt||''))));onCount&&onCount((r.items||[]).filter(x=>!x.confirmedAt).length)}catch(e){setRows([]);fail(e.message||'Could not load.')}}
  useEffect(()=>{load()},[]);
  async function act(o,action){
   setBusyId(o.id);
@@ -49,7 +49,8 @@ function PoConfirm({companies,canAdd,canConfirm,canDelete,success,fail,onCount})
   <div className="table-scroll"><table className="data-table po-table"><thead><tr><th>SL No</th><th>PO Number</th><th>PO Date</th><th>Company Name</th><th>Confirm</th></tr></thead><tbody>
    {list.map((o,i)=><tr key={o.id}><td className="c">{i+1}</td><td className="c"><strong>{o.po}</strong></td><td className="c">{day(o.date)}</td><td>{nick(co.get(o.companyId))||'(removed company)'}</td>
     <td className="c">{o.confirmedAt?<div className="po-done"><span>✓ Confirmed</span><small>{when(o.confirmedAt)}</small>{o.confirmedByName&&<small>by {o.confirmedByName}</small>}</div>
-     :canConfirm?<button type="button" className="primary-action po-btn" disabled={busyId===o.id} onClick={()=>act(o,'confirm')}>{busyId===o.id?'…':'Confirm'}</button>:null}</td></tr>)}
+     :canConfirm?<button type="button" className="primary-action po-btn" disabled={busyId===o.id} onClick={()=>act(o,'confirm')}>{busyId===o.id?'…':'Confirm'}</button>:null}
+     {canDelete&&<button type="button" className="sc-link po-del" onClick={()=>del(o)}>Delete</button>}</td></tr>)}
   </tbody></table></div>}
   {add&&<PoForm companies={[...companies].filter(c=>c.active!==false).sort((a,b)=>nick(a).localeCompare(nick(b),undefined,{sensitivity:'base'}))} onSaved={async()=>{await load();success('PO added.')}} onClose={()=>setAdd(false)}/>}
  </>;
