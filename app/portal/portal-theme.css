@@ -309,3 +309,33 @@
 .portal-shell .sc-scroll{scrollbar-width:none}.portal-shell .sc-scroll::-webkit-scrollbar{display:none}
 
 .portal-shell .ly-note.sc-del{color:#b42318;margin-left:2px}.portal-shell .ly-note.sc-del:hover{background:#fdecea}
+.portal-shell .os-title{font-weight:700;font-size:15px;color:#0f3d36}
+.portal-shell .os-h{margin:14px 0 6px;font-size:14px;color:#0f3d36}
+.portal-shell .os-sum th,.portal-shell .os-sum td{white-space:nowrap}
+.portal-shell .os-sum tbody th{text-align:left;background:#f3f8f6;position:sticky;left:0}
+.portal-shell .os-zero{color:#9aa9a4}
+.portal-shell .os-neg{color:#b42318;font-weight:700}
+.portal-shell .os-in{width:92px;padding:4px 6px;border:1px solid #9fb8b0;border-radius:6px;text-align:right;color:#000}
+.portal-shell .os-save{display:flex;justify-content:flex-end;gap:8px;margin:8px 0}
+.portal-shell .os-rank{display:inline-block;min-width:24px;padding:1px 7px;border-radius:999px;background:#eef3f1;font-weight:700;text-align:center}
+.portal-shell .os-rank.top{background:#0f766e;color:#fff}
+.portal-shell .os-total td{font-weight:700;background:#f3f8f6;border-top:2px solid #0f766e}
+.portal-shell .os-block{margin:12px 0 18px}
+.portal-shell .os-block-head{display:flex;justify-content:space-between;gap:12px;padding:7px 10px;background:#e6f2ee;border-radius:8px 8px 0 0;color:#0f3d36}
+.portal-shell .os-expr{color:#6b7f78;margin-left:4px}
+.portal-shell .os-grand{display:flex;justify-content:space-between;padding:10px 12px;margin-top:6px;background:#0f766e;color:#fff;border-radius:8px;font-size:14px}
+.portal-shell .os-sum thead .sc-link{color:#fff;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.portal-shell .os-sum tbody th{color:#0f3d36;font-weight:700}
+.portal-shell .os-block .data-table{width:100%;table-layout:fixed}
+.portal-shell .os-block .data-table th:nth-child(1){width:24%}.portal-shell .os-block .data-table th:nth-child(2){width:14%}.portal-shell .os-block .data-table th:nth-child(4){width:24%}.portal-shell .os-block .data-table th:last-child:nth-child(5){width:120px}
+.portal-shell .os-block .data-table td{overflow-wrap:anywhere}
+
+.portal-shell .os-block .data-table th:nth-child(1),.portal-shell .os-block .data-table td:nth-child(1),.portal-shell .os-block .data-table th:nth-child(2),.portal-shell .os-block .data-table td:nth-child(2){text-align:center}
+.portal-shell .po-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.portal-shell .po-bar input{flex:1;min-width:220px;padding:8px 10px;border:1px solid #9fb8b0;border-radius:8px;color:#000}
+.portal-shell .po-filter{display:flex;gap:6px}
+.portal-shell .po-table th,.portal-shell .po-table td.c{text-align:center}
+.portal-shell .po-btn{padding:6px 18px}
+.portal-shell .po-done{display:flex;flex-direction:column;align-items:center;gap:1px}.portal-shell .po-done span{color:#0f766e;font-weight:700}.portal-shell .po-done small{color:#4b5f58}
+.portal-shell .po-del{display:block;margin:4px auto 0;color:#b42318}
+.portal-shell .po-badge{margin-left:6px;background:#b42318;color:#fff;border-radius:999px;padding:0 6px}
