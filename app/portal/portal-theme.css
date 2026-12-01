@@ -340,3 +340,10 @@
 .portal-shell .po-del{display:block;margin:4px auto 0;color:#b42318}
 .portal-shell .po-badge{margin-left:6px;background:#b42318;color:#fff;border-radius:999px;padding:0 6px}
 .portal-shell .os-blank td{height:30px}.portal-shell .os-blank{cursor:default}.portal-shell .os-block tr.os-blank:hover td{background:#eef7f4}
+/* Table headers stay at the top while the rows scroll under them (Bills, Challans, Bill Entry, Outstanding, Company Ledger). */
+.portal-shell .table-scroll.freeze{max-height:calc(100vh - 200px)}
+.portal-shell .table-scroll.freeze thead th{position:sticky;top:0;z-index:3}
+.portal-shell .report-nav{align-items:center}
+.portal-shell .report-nav-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.portal-shell .report-nav-label{margin-left:14px}
+.portal-shell .bill-status-filter{min-width:130px}

@@ -84,7 +84,7 @@ export default function LedgerYear({report,canNote=false,onSaveNote,onPayment=nu
    <div><h3>{report.company}</h3><span>Year {year} · Opening {year-1} balance {money(report.openingPaisa)}</span></div>
    <div className="os-sheet-tools">{onPayment&&<button type="button" className="primary-action pay-btn" onClick={onPayment}>Payment</button>}<button type="button" className="secondary-action" onClick={exportCsv}>Export CSV</button></div>
   </header>
-  <ScrollArrows/><div className="table-scroll sc-scroll"><table className="data-table os-sheet-table ly-table">
+  <ScrollArrows/><div className="table-scroll sc-scroll freeze"><table className="data-table os-sheet-table ly-table">
    <thead>
     <tr className="os-band">{bands.map((b,i)=><th key={i} colSpan={b.span}>{b.name}</th>)}</tr>
     <tr>{heads.map((h,j)=>{const k=COLS[j][2];return <th key={j} className={k==='n'?'num':k==='c'?'os-center':''}>{h}</th>})}</tr>

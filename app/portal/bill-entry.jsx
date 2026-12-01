@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
+import {createPortal} from 'react-dom';
 import ScrollArrows from './scroll-arrows';
 
 const kg=v=>v==null||v===''?'—':Number(v).toLocaleString('en-BD',{minimumFractionDigits:2,maximumFractionDigits:3});
@@ -9,7 +10,7 @@ const round=v=>Math.round(Number(v)*1000)/1000;
  * Bill Entry for one month: the Excel "Bill Entry" columns, with the bill date editable per row
  * and the month's wastage posted for every bill in one save.
  */
-export default function BillEntry({rows,canEdit,fmt,onSaveDate,onSaveWastage}){
+export default function BillEntry({rows,canEdit,fmt,onSaveDate,onSaveWastage,slot=null}){
  const [editing,setEditing]=useState(false);
  const [draft,setDraft]=useState({});
  const [busy,setBusy]=useState(false);
@@ -44,17 +45,15 @@ export default function BillEntry({rows,canEdit,fmt,onSaveDate,onSaveWastage}){
  }
 
  return <>
-  {canEdit&&<div className="be-bar">
-   {!editing?<>
-    <button type="button" className="primary-action" disabled={!list.length} onClick={()=>setEditing(true)}>Post monthly wastage</button>
-    <span className="be-hint">Type each bill's wastage in one go, then save once. Change a bill date in the Bill Date column; Outstanding and Company Ledger use the same date.</span>
-   </>:<>
+  {canEdit&&(()=>{
+   // The wastage buttons sit at the top right, beside the Year / Month selectors (when that slot exists).
+   const buttons=!editing?<button type="button" className="primary-action" disabled={!list.length} onClick={()=>setEditing(true)}>Post monthly wastage</button>:<>
     <button type="button" className="primary-action" disabled={busy||invalid} onClick={saveWastage}>{busy?'Saving…':changed.length?'Save wastage for '+changed.length+' bill'+(changed.length>1?'s':''):'Done'}</button>
-    <button type="button" className="secondary-action" disabled={busy} onClick={()=>setEditing(false)}>Cancel</button>
-    <span className="be-hint">{invalid?'Wastage must be a number of 0 or more.':'Press Enter to go to the next bill. Grand total updates as you type.'}</span>
-   </>}
-  </div>}
-  <ScrollArrows/><div className="table-scroll sc-scroll"><table className="data-table be-table"><thead><tr>
+    <button type="button" className="secondary-action" disabled={busy} onClick={()=>setEditing(false)}>Cancel</button></>;
+   return <div className="be-bar">{slot?createPortal(buttons,slot):buttons}
+    <span className="be-hint">{!editing?"Type each bill's wastage in one go, then save once. Change a bill date in the Bill Date column; Outstanding and Company Ledger use the same date.":invalid?'Wastage must be a number of 0 or more.':'Press Enter to go to the next bill. Grand total updates as you type.'}</span></div>
+  })()}
+  <ScrollArrows/><div className="table-scroll sc-scroll freeze"><table className="data-table be-table"><thead><tr>
    {['BILL NO','BILL DATE','DATE OF CHALLAN','CHALLAN NO','PO NO','QUANTITY KG','RATE / KG','BILL AMOUNT','VAT','TOTAL AMOUNT','WASTAGE KG','GRAND TOTAL KG','PRODUCT NAME','COMPANY'].map((h,i)=><th key={h} className={i>=5&&i<=11?'num':''}>{h}</th>)}
   </tr></thead><tbody>
    {list.length?list.map((r,i)=>{

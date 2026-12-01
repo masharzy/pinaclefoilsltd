@@ -57,3 +57,17 @@ test('outstanding: cylinder bills add their unpaid part, matching the workbook f
  assert.equal(l.closingPaisa,closingBalance(38597944,2880060,13388960,358632,0,4800000));
  assert.equal(l.closingPaisa,27730412+4800000);
 });
+test('a printed challan has 5 product rows (8 from the 6th product), no lines between blank rows, and the text below moves up',()=>{
+ const lay=sanitizeLayout(makeTemplate('challan'));
+ // an older saved layout that still draws lines between blank rows
+ lay.els.forEach(e=>{if(e.type==='table')e.blankLines=1});
+ const mk=n=>({challanNo:'1',date:'2026-12-01',items:Array.from({length:n},(_,i)=>({product:'P'+i,quantityKg:1}))});
+ const page=n=>layoutPageHtml(sanitizeLayout(JSON.parse(JSON.stringify(lay))),{values:layoutValues('challans',mk(n),{name:'ACME'}),rows:layoutRows('challans',mk(n))});
+ const trs=h=>(h.match(/<tr /g)||[]).length;
+ assert.equal(trs(page(1)),1+5);assert.equal(trs(page(5)),1+5);assert.equal(trs(page(6)),1+8);assert.equal(trs(page(8)),1+8);
+ const one=page(1);
+ assert.ok(/<td data-r="3"[^>]*border-top:0;border-bottom:0;/.test(one),'blank rows have no lines');
+ assert.ok(/<td data-r="1"[^>]*border-bottom:0;/.test(one),'no line under the only product');
+ const top=h=>{const i=h.indexOf('Received the above');return Number([...h.slice(0,i).matchAll(/top:([\d.]+)mm/g)].pop()[1])};
+ assert.ok(top(page(8))-top(one)>=50,'Received text moves up by 3 rows when there are 5 rows');
+});

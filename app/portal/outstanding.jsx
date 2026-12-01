@@ -31,7 +31,7 @@ export function OutstandingSummary({items,year,month,selected,onSelect}){
  }
  return <section className="os-book">
   <header className="os-title"><strong>PINACLE FOILS LTD</strong><span>{title}</span><button type="button" className="secondary-action" onClick={exportCsv} disabled={!list.length}>Export CSV</button></header>
-  <ScrollArrows/><div className="table-scroll sc-scroll"><table className="data-table os-table">
+  <ScrollArrows/><div className="table-scroll sc-scroll freeze"><table className="data-table os-table">
    <thead><tr><th className="os-center">Sl. No</th><th>Company Name</th><th className="num">Bill Amount</th><th className="num">Cheque Amount</th><th className="num">AIT</th><th className="num">Reject</th><th className="num">Cylr. Amount</th><th className="num">{bf}</th><th className="num">Total Outstanding</th></tr></thead>
    <tbody>{list.length?list.map((r,i)=><tr key={r.companyId} className={selected===r.companyId?'os-selected':''}>
     <td className="os-center">{i+1}</td>
@@ -125,7 +125,7 @@ export function CompanySheet({sheet,year,month,canPay,canEditCompany,onSavePaid,
    <div className="os-cyl-actions"><button type="button" className="primary-action" disabled={busy||!cyl.date||!(Number(cyl.amount)>0)} onClick={saveCyl}>{busy?'Saving…':'Save'}</button><button type="button" className="secondary-action" disabled={busy} onClick={()=>setCyl(null)}>Cancel</button></div>
   </div>}
 
-  <ScrollArrows/><div className="table-scroll sc-scroll"><table className="data-table os-sheet-table">
+  <ScrollArrows/><div className="table-scroll sc-scroll freeze"><table className="data-table os-sheet-table">
    <thead>
     <tr className="os-band">{bands.map((b,i)=><th key={i} colSpan={b.span}>{b.name}</th>)}</tr>
     <tr>{columns.map((c,j)=><th key={j} className={c.center?'os-center':c.num?'num':''}>{c.head}</th>)}</tr>

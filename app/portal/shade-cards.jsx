@@ -63,8 +63,9 @@ function MoveDialog({row,tabs,fromSig,onDone,onClose}){
  </div></div>;
 }
 // Form for a list with its own columns (a sheet of the workbook): one box per column.
-function SheetRowForm({companyName,listName,columns,initial,onSave,onClose}){
- const [cells,setCells]=useState(()=>columns.map((_,i)=>initial?.cells?.[i]??'')),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+function SheetRowForm({companyName,listName,columns,initial,nextSl,slIndex,onSave,onClose}){
+ // A new row gets the next serial number (latest serial of this list + 1) in its Sl column; it can still be changed.
+ const [cells,setCells]=useState(()=>columns.map((_,i)=>initial?.cells?.[i]??(!initial&&i===slIndex&&nextSl?String(nextSl):''))),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function submit(e){e.preventDefault();setBusy(true);setError('');try{await onSave({cells},file);onClose()}catch(err){setError(err.message||'Could not save.');setBusy(false)}}
  return <div className="dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)onClose()}}>
   <div className="dialog" role="dialog" aria-modal="true" aria-label="Cylinder" style={{maxWidth:720}}>
@@ -77,7 +78,7 @@ function SheetRowForm({companyName,listName,columns,initial,onSave,onClose}){
   </div>
  </div>;
 }
-function CylinderForm({companyName,initial,onSave,onClose}){
+function CylinderForm({companyName,initial,nextSl,onSave,onClose}){
  const [f,setF]=useState({...EMPTY,...initial}),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const set=k=>e=>setF(v=>({...v,[k]:e.target.value}));
  async function submit(e){e.preventDefault();setBusy(true);setError('');try{await onSave(f,file);onClose()}catch(err){setError(err.message||'Could not save.');setBusy(false)}}
@@ -87,6 +88,7 @@ function CylinderForm({companyName,initial,onSave,onClose}){
    <div className="dialog-header"><h2>{initial?.id?'Edit cylinder':'New cylinder / shade card'} · {companyName}</h2><button type="button" onClick={onClose} aria-label="Close" disabled={busy}>✕</button></div>
    <form onSubmit={submit}>
     <div className="dialog-body"><div className="form-grid">
+     <div className="field"><label>SL NO. (AUTO)</label><input readOnly value={initial?.id?(initial.serial??''):(nextSl||'')} aria-label="Serial number"/></div>
      {input('productName','PRODUCT NAME',{required:true,maxLength:160,autoFocus:true})}{input('date','DATE',{type:'date'})}
      {input('code','CODE',{maxLength:60})}{input('bco','BCO NO.',{maxLength:60})}
      {input('remakeBco','REMAKE BCO',{maxLength:60})}{input('remakeDate','REMAKE DATE',{type:'date'})}
@@ -138,6 +140,9 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
  // Latest posting first.
  const shown=useMemo(()=>(rows||[]).filter(r=>(r.folderId||'')===sel).filter(r=>!query.trim()||(r.cells?r.cells.join(' '):[r.productName,r.code,r.bco,r.remakeBco,r.dar,r.maker,r.country,r.remarks].join(' ')).toLowerCase().includes(query.trim().toLowerCase()))
   .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))||(Number(b.serial)||0)-(Number(a.serial)||0)),[rows,sel,query]);
+ // Next serial: the highest serial already in this list (its Sl column, or the card serial) plus one.
+ const slIndex=custom?cur.columns.findIndex(c=>/^\s*(sl|s\.?\s*l\.?|sl\.?\s*no\.?|serial)\s*\.?\s*$/i.test(String(c))):-1;
+ const nextSl=useMemo(()=>{const list=(rows||[]).filter(r=>(r.folderId||'')===sel);const nums=custom?(slIndex>=0?list.map(r=>parseInt(String(r.cells?.[slIndex]??'').replace(/[^0-9]/g,''),10)):[]):(rows||[]).map(r=>Number(r.serial));return (nums.filter(Number.isFinite).reduce((m,v)=>Math.max(m,v),0))+1},[rows,sel,custom,slIndex]);
  const filesOf=r=>docs.filter(d=>d.refId===(r.filesFrom||r.id));
  async function uploadFile(refId,file){
   const packed=await compressForUpload(file);
@@ -213,7 +218,7 @@ export default function ShadeCards({companies=[],canWrite,canDelete,onPreview,Ic
     <td>{r.bco}</td><td>{r.remakeBco}</td><td>{day(r.remakeDate)}</td><td>{r.width&&r.width+' mm'}</td><td>{r.color}</td><td>{r.ups}</td><td>{r.dar}</td><td>{r.maker}</td><td>{r.country}</td><td>{day(r.approvedDate)}</td><td>{r.remarks}</td>
     {rowActions(r)}</tr>)}
   </tbody></table></div></>}
-  {form&&(custom?<SheetRowForm companyName={nick(company)} listName={tab.name} columns={cur.columns} initial={form.id?form:null} onSave={save} onClose={()=>setForm(null)}/>:<CylinderForm companyName={nick(company)} initial={form} onSave={save} onClose={()=>setForm(null)}/>)}
+  {form&&(custom?<SheetRowForm companyName={nick(company)} listName={tab.name} columns={cur.columns} slIndex={slIndex} nextSl={nextSl} initial={form.id?form:null} onSave={save} onClose={()=>setForm(null)}/>:<CylinderForm companyName={nick(company)} nextSl={nextSl} initial={form} onSave={save} onClose={()=>setForm(null)}/>)}
   {nameDlg&&<NameDialog title={nameDlg.mode==='rename'?'Rename list':'New list'} initial={nameDlg.name||''} onSave={saveFolder} onClose={()=>setNameDlg(null)}/>}
   {moveRow&&<MoveDialog row={moveRow} tabs={tabs} fromSig={sigOf(tabs.find(t=>t.id===(moveRow.folderId||''))?.folder)} onDone={moveOrCopy} onClose={()=>setMoveRow(null)}/>}
   {note&&<NoteDialog row={note} canEdit={canWrite} onSave={saveNote} onClose={()=>setNote(null)}/>}
